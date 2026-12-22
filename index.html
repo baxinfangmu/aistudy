@@ -5,28 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="点亮小雪人" />
-  <title>点亮小雪人 2.0 · 每日45分钟计划与冰雪航天基地</title>
-  <meta name="description" content="一年级寒假每日45分钟3节护眼学习计划：冀教版数学、统编版语文、VisualLearning动画图解小课堂、造火箭登星球与寒假荣誉勋章奖状。" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%9A%80%3C/text%3E%3C/svg%3E" />
+  <meta name="apple-mobile-web-app-title" content="星灵大冒险" />
+  <title>星灵大冒险 · 一年级寒假45分钟精灵闯关</title>
+  <meta name="description" content="一年级寒假每日45分钟3节护眼学习冒险：60fps物理交互数学动画微课、冀教版数学与统编版语文技能打怪闯关、12只萌宠恐龙孵化进化图鉴。" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%90%89%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="snowfall-layer" id="snowfall-layer" aria-hidden="true"></div>
-
   <div class="app-shell" id="app-shell">
     <!-- ==================== 顶部统计栏 ==================== -->
     <header class="top-stats-bar" aria-label="学习统计栏">
       <div class="stats-row">
-        <div class="stat-pill stat-snow" id="stat-snowflakes" title="雪花币余额">
-          <span class="stat-icon">❄️</span>
+        <div class="stat-pill stat-candy" title="星光糖果余额">
+          <span class="stat-icon">🍬</span>
           <div class="stat-text">
-            <span class="stat-label">雪花币</span>
-            <strong class="stat-value"><span id="snow-coins">0</span><small> +<span id="today-snowflakes">0</span></small></strong>
+            <span class="stat-label">星光糖果</span>
+            <strong class="stat-value"><span id="candy-coins">0</span><small> +<span id="today-candies">0</span></small></strong>
           </div>
         </div>
 
-        <div class="stat-pill stat-streak" id="stat-streak" title="连续打卡天数">
+        <div class="stat-pill stat-streak" title="连续打卡天数">
           <span class="stat-icon">🔥</span>
           <div class="stat-text">
             <span class="stat-label">连续打卡</span>
@@ -34,7 +32,7 @@
           </div>
         </div>
 
-        <div class="stat-pill stat-timer" id="stat-timer" title="每日45分钟学习目标">
+        <div class="stat-pill stat-timer" title="每日45分钟学习目标">
           <span class="stat-icon">⏱️</span>
           <div class="stat-text">
             <span class="stat-label">今日/45分</span>
@@ -54,175 +52,172 @@
         </div>
 
         <div class="toolbar-actions">
-          <button type="button" class="icon-btn" id="btn-voice-toggle" aria-label="开关语音读题" title="开关自动语音读题">🗣️</button>
+          <button type="button" class="icon-btn" id="btn-voice-toggle" aria-label="开关语音读题" title="开关语音读题">🗣️</button>
           <button type="button" class="icon-btn" id="btn-sound-toggle" aria-label="开关音效" title="开关音效">🔊</button>
           <button type="button" class="icon-btn" id="btn-parent-modal" aria-label="家长中心" title="成长记录与错题本">📊</button>
         </div>
       </div>
     </header>
 
-    <!-- ==================== 主内容 4 大栏目 ==================== -->
+    <!-- ==================== 主内容 3 大栏目 ==================== -->
     <main class="main-views">
 
-      <!-- ==================== TAB 1: 📋 今日45分钟计划 & 21天冒险 ==================== -->
-      <section class="tab-panel active" id="panel-adventure" aria-label="今日45分钟学习计划">
-        <!-- 今日 45 分钟 3 节任务清单卡片 -->
+      <!-- ==================== TAB 1: 🗺️ 今日45分钟冒险 & 21天S形地图 ==================== -->
+      <section class="tab-panel active" id="panel-adventure" aria-label="今日45分钟冒险计划">
+        <!-- 伴学出战精灵快捷横幅 -->
+        <div class="buddy-banner" id="buddy-banner">
+          <canvas id="buddy-mini-canvas" width="96" height="96" class="buddy-mini-canvas"></canvas>
+          <div class="buddy-info">
+            <div class="buddy-top-line">
+              <strong id="buddy-name">Lv.1 小火龙仔</strong>
+              <span class="buddy-skill-tag" id="buddy-skill-tag">技能：炽热火球术</span>
+            </div>
+            <p class="buddy-quote" id="buddy-quote">吼呜～答对一道题，我就放火球打跑怪兽！</p>
+          </div>
+          <button type="button" class="buddy-egg-chip" id="btn-quick-egg">
+            <span>🥚</span>
+            <strong id="egg-count-chip">1</strong>
+          </button>
+        </div>
+
+        <!-- 今日 45 分钟 3 节 5 项任务卡片 -->
         <div class="hero-adventure-card">
           <div class="day-switcher-row">
             <button type="button" class="day-nav-btn" id="btn-day-prev" aria-label="上一天">◀</button>
             <div class="day-switcher-center">
-              <span class="hero-kicker" id="hero-zone-label">第 1 天 · 冰晶森林 · 上册复习</span>
-              <h1 class="app-title" id="hero-level-title">寒假启航 · 10以内加法</h1>
+              <span class="hero-kicker" id="hero-zone-label">第 1 天 · 翠绿恐龙谷 · 上册复习</span>
+              <h1 class="app-title" id="hero-level-title">冒险启航 · 10以内加法</h1>
             </div>
             <button type="button" class="day-nav-btn" id="btn-day-next" aria-label="下一天">▶</button>
           </div>
 
           <div class="day-progress-summary">
-            <span class="day-progress-text" id="day-progress-text">今日 45 分钟清单：已完成 0 / 5 项</span>
+            <span class="day-progress-text" id="day-progress-text">45分清单：已完成 0 / 5 项</span>
             <button type="button" class="boss-pill-btn" id="btn-wrong-boss">
-              👹 错题雪怪 (<span id="wrong-count-badge">0</span>)
+              👹 错题怪兽 (<span id="wrong-count-badge">0</span>)
             </button>
           </div>
           <div class="daily-goal-track">
-            <div class="daily-goal-fill" id="day-checklist-fill" style="width: 0%"></div>
+            <div class="daily-goal-fill green-fill" id="day-checklist-fill" style="width: 0%"></div>
           </div>
 
-          <!-- 一键执行下一项任务主按钮 -->
+          <!-- 一键执行下一项 3D 厚底主按钮 -->
           <button type="button" class="primary-cta-btn" id="btn-play-next-task">
-            <span id="btn-next-task-label">🚀 开始第 1 项任务</span>
-            <small id="hero-cta-reward">全部 5 项完成解锁当日满星礼包 +12 ❄️ + 扭蛋券</small>
+            <span id="btn-next-task-label">⚔️ 开始第 1 项任务</span>
+            <small id="hero-cta-reward">全部 5 项完成获满星礼包 +12 🍬 + 1 颗精灵蛋</small>
           </button>
 
-          <!-- 3 节（每节 15 分钟）具体任务清单 -->
+          <!-- 3 节（每节 15 分钟）任务清单 -->
           <div class="daily-schedule-list" id="daily-schedule-list"></div>
         </div>
 
-        <!-- 21 天寒假总览地图 -->
+        <!-- 21 天 S 形寒假冒险进度地图 -->
         <div class="section-block">
           <div class="section-header">
-            <h2 class="section-title">🗺️ 21天寒假进度地图</h2>
+            <h2 class="section-title">🗺️ 21天寒假冒险地图</h2>
             <span class="map-progress-chip">满星 <strong id="map-cleared-count">0</strong> / 21天</span>
           </div>
           <div class="adventure-map-list" id="adventure-map-list"></div>
         </div>
       </section>
 
-      <!-- ==================== TAB 2: 🎬 VisualLearning 动画图解小课堂 ==================== -->
-      <section class="tab-panel" id="panel-visual" aria-label="VisualLearning 图解小课堂">
+      <!-- ==================== TAB 2: 🎬 60fps Canvas 物理交互数学动画课 ==================== -->
+      <section class="tab-panel" id="panel-visual" aria-label="60fps物理交互数学动画课">
         <div class="vl-header-card">
           <div class="vl-header-top">
             <div>
-              <span class="hero-kicker">VisualLearning.Skill 可视化教学</span>
-              <h2 class="section-title big">🎬 动画图解小课堂</h2>
+              <span class="hero-kicker">60fps 物理交互 · 操作先于符号</span>
+              <h2 class="section-title big">🎬 数学动画实验室</h2>
             </div>
-            <span class="lit-progress-chip">已学 <strong id="vl-done-count">0</strong> / 3</span>
+            <span class="lit-progress-chip">已学 <strong id="vl-done-count">0</strong> / 4</span>
           </div>
-          <p class="vl-intro">边看分步动画、边听语音讲解、边动手调滑块！点击图里的任何元素都会弹出小解释。</p>
           <div class="vl-lesson-tabs" id="vl-lesson-tabs" role="tablist"></div>
         </div>
 
-        <div class="vl-player-card" id="vl-player-card">
+        <div class="vl-player-card">
           <div class="vl-player-head">
             <div>
-              <span class="quiz-badge" id="vl-lesson-tag">冀教版数学</span>
-              <h3 class="vl-lesson-name" id="vl-lesson-name">凑十法动画图解</h3>
+              <span class="quiz-badge" id="vl-lesson-tag">冀教数学 · 60fps 物理动画</span>
+              <h3 class="vl-lesson-name" id="vl-lesson-name">凑十法 &amp; 破十法实验室</h3>
             </div>
-            <button type="button" class="speak-pill-btn" id="btn-vl-speak">🔊 朗读这一步</button>
+            <button type="button" class="speak-pill-btn" id="btn-vl-speak">🔊 朗读</button>
           </div>
 
+          <!-- 动态交互参数控制器（模式切换 & 算式数字步进器） -->
           <div class="vl-explorer-controls" id="vl-explorer-controls"></div>
 
-          <div class="vl-stage-wrap">
-            <div class="vl-stage" id="vl-stage"></div>
-            <div class="vl-tooltip hidden" id="vl-tooltip" role="status"></div>
+          <!-- 60fps Canvas 2D 物理动画与手指拖拽交互舞台 -->
+          <div class="vl-canvas-wrap">
+            <canvas id="vl-canvas" class="vl-canvas"></canvas>
           </div>
 
+          <!-- 演示 & 重置操作条 -->
+          <div class="vl-action-row">
+            <button type="button" class="primary-cta-btn compact flex-2" id="btn-vl-demo">
+              ▶ 演示物理动画
+            </button>
+            <button type="button" class="ghost-btn flex-1" id="btn-vl-reset">
+              🔄 重置
+            </button>
+          </div>
+
+          <!-- 算式密码揭示栏（操作完成后自动亮起） -->
+          <div class="vl-formula-box" id="vl-formula-box">先动手操作，算式密码就会解锁 ✨</div>
+
+          <!-- 分步概念反馈 -->
           <div class="vl-caption-box" id="vl-caption-box" role="status" aria-live="polite"></div>
 
-          <div class="vl-chapters-row" id="vl-chapters-row"></div>
-
-          <div class="vl-transport-bar">
-            <button type="button" class="vl-ctrl-btn" id="btn-vl-prev" aria-label="上一步">⏮</button>
-            <button type="button" class="vl-ctrl-btn play" id="btn-vl-play" aria-label="播放或暂停">▶ 播放动画</button>
-            <button type="button" class="vl-ctrl-btn" id="btn-vl-next" aria-label="下一步">⏭</button>
-            <button type="button" class="vl-speed-btn" id="btn-vl-speed" title="切换播放速度">1.0x</button>
-          </div>
-
-          <div class="vl-scrubber-wrap">
-            <input type="range" id="vl-scrubber" min="0" max="3" step="1" value="0" aria-label="动画章节进度" />
-          </div>
-
           <button type="button" class="secondary-cta-btn" id="btn-vl-claim">
-            ✨ 我看懂啦！领取 +8 ❄️ 雪花币 &amp; 完成图解任务
+            ✨ 我玩懂啦！领取 +8 🍬 星光糖果 &amp; 完成动画任务
           </button>
 
           <details class="vl-sources-box">
-            <summary>📚 知识来源与图解简化说明</summary>
-            <p id="vl-simplification-text"></p>
-            <p id="vl-source-text"></p>
+            <summary>📚 学习科学原理说明</summary>
+            <p id="vl-pedagogy-text"></p>
           </details>
         </div>
       </section>
 
-      <!-- ==================== TAB 3: 🚀 冰雪航天基地 · 造火箭登星球 & 荣誉勋章馆 ==================== -->
-      <section class="tab-panel" id="panel-rocket" aria-label="冰雪航天基地与荣誉勋章馆">
-        <!-- 火箭发射台 + 雪人宇航员全景舞台 -->
-        <div class="rocket-stage-card" id="rocket-stage-card">
+      <!-- ==================== TAB 3: 🐉 萌宠精灵屋 · 孵蛋图鉴 & 进化 & 荣誉勋章 ==================== -->
+      <section class="tab-panel" id="panel-pets" aria-label="萌宠精灵屋与荣誉勋章馆">
+        <!-- 活场景 60fps 阳光草坪精灵舞台 -->
+        <div class="pet-stage-card">
           <div class="stage-header">
             <div class="stage-title-group">
-              <h2 class="section-title big">🚀 航天基地</h2>
-              <span class="snowman-badge" id="rocket-mission-badge">目标：冰晶月球</span>
+              <h2 class="section-title big" id="active-pet-title">🐉 小火龙仔</h2>
+              <span class="pet-evo-badge" id="active-pet-stage">Lv.1 幼年期</span>
             </div>
-            <div class="lit-progress-chip">装配 <strong id="rocket-parts-count">0</strong> / 6</div>
+            <span class="lit-progress-chip">图鉴 <strong id="pokedex-count">1</strong> / 12</span>
           </div>
 
-          <div class="snowman-bubble" id="rocket-bubble" role="status" aria-live="polite">
-            用赚来的雪花币造大火箭，3-2-1 点火发射登陆冰晶月球！
+          <div class="pet-speech-bubble" id="pet-speech-bubble" role="status" aria-live="polite">
+            吼呜～答对一道题，我就喷出一个大火球！
           </div>
 
-          <!-- 5 大征服星球进度条 -->
-          <div class="planets-strip" id="planets-strip" aria-label="星球探索进度"></div>
+          <!-- 60fps Canvas 活草坪（主力精灵 + 伙伴自主蹦跳、点击放特效） -->
+          <div class="sanctuary-canvas-wrap">
+            <canvas id="pet-sanctuary-canvas" class="sanctuary-canvas"></canvas>
+          </div>
 
-          <!-- 逼真写实版：冰雪雪人宇航员 + 航天发射台实景舞台（支持装配渐显与点火升空实景切换） -->
-          <div class="rocket-canvas-wrap photo-stage" id="rocket-canvas-wrap">
-            <div class="sparkle-burst" id="sparkle-burst" aria-hidden="true"></div>
-            <div class="launch-countdown hidden" id="launch-countdown">3</div>
-
-            <div class="photo-viewport" id="rocket-photo-viewport">
-              <img src="assets/realistic_snowman_rocket.jpg" alt="冰雪宇航基地与可爱雪人" class="stage-photo base-photo" id="stage-photo-base" />
-              <img src="assets/rocket_liftoff.jpg" alt="火箭点火升空" class="stage-photo liftoff-photo hidden" id="stage-photo-liftoff" />
-
-              <!-- 左侧雪人未全部点亮时的冰霜渐亮遮罩 -->
-              <div class="photo-veil snowman-veil" id="snowman-photo-veil"></div>
-              <!-- 右侧火箭按 6 部件装配进度逐层揭开的蓝图遮罩 -->
-              <div class="photo-veil rocket-veil" id="rocket-photo-veil">
-                <span class="veil-label" id="rocket-veil-label">🚀 装配进度 0/6</span>
-              </div>
-
-              <!-- 顶部实景 HUD 标签（当前装备装扮 & 火箭涂装 & 目标星球） -->
-              <div class="photo-hud-top">
-                <span class="hud-chip" id="hud-outfit-chip">🎅 经典小红帽</span>
-                <span class="hud-chip" id="hud-paint-chip">🚀 红白航天漆</span>
-              </div>
-              <div class="photo-hud-bottom">
-                <span class="hud-chip dark" id="hud-snowman-lit">⛄ 雪人已点亮 0/8</span>
-                <span class="hud-chip dark" id="hud-target-planet">🎯 冰晶月球</span>
-              </div>
+          <!-- 当前出战精灵进化经验条 -->
+          <div class="pet-exp-block">
+            <div class="pet-exp-row">
+              <span id="active-pet-skill-label">专属技能：炽热火球术</span>
+              <strong id="active-pet-exp-text">进化进度 0 / 30</strong>
+            </div>
+            <div class="daily-goal-track thick">
+              <div class="daily-goal-fill pet-fill" id="active-pet-exp-fill" style="width: 0%"></div>
             </div>
           </div>
 
-          <!-- 8个小雪人点亮进度条 -->
-          <div class="parts-strip" id="parts-strip"></div>
-
-          <!-- 火箭发射主按钮 / 扭蛋 / 奖状 -->
-          <div class="rocket-cta-stack">
-            <button type="button" class="primary-cta-btn launch-ready-btn hidden" id="btn-launch-rocket">
-              <span>🚀 3-2-1 点火发射！</span>
-              <small id="launch-target-sub">飞向「冰晶月球」插上胜利小旗！</small>
+          <!-- 喂糖进化 / 孵化精灵蛋 / 寒假奖状 -->
+          <div class="pet-action-stack">
+            <button type="button" class="primary-cta-btn compact" id="btn-feed-active-pet">
+              🍬 喂 4 颗糖果升级进化 (+15 经验)
             </button>
             <div class="town-action-row">
-              <button type="button" class="gacha-btn" id="btn-open-gacha">
-                🎰 宇航扭蛋 (<span id="gacha-cost-label">10❄️</span>)
+              <button type="button" class="egg-hatch-btn" id="btn-open-hatch">
+                🥚 孵化精灵蛋 (<span id="hatch-cost-label">免费×1</span>)
               </button>
               <button type="button" class="cert-btn" id="btn-open-cert">
                 🏆 寒假荣誉奖状
@@ -231,16 +226,16 @@
           </div>
         </div>
 
-        <!-- 6 大火箭部件装配车间 -->
+        <!-- 12 只 Q 萌精灵/恐龙收集图鉴 -->
         <div class="section-block">
           <div class="section-header">
-            <h2 class="section-title">🔧 火箭装配车间</h2>
-            <span class="map-progress-chip">已征服 <strong id="planets-done-count">0</strong> / 5 星球</span>
+            <h2 class="section-title">📖 12只萌宠恐龙图鉴</h2>
+            <span class="map-progress-chip">点击已拥有精灵可切换出战</span>
           </div>
-          <div class="shop-grid" id="rocket-workshop-grid"></div>
+          <div class="pokedex-grid" id="pokedex-grid"></div>
         </div>
 
-        <!-- 荣誉勋章奖杯墙 -->
+        <!-- 8 枚寒假荣誉勋章墙 -->
         <div class="section-block">
           <div class="section-header">
             <h2 class="section-title">🏅 寒假荣誉勋章墙</h2>
@@ -248,113 +243,41 @@
           </div>
           <div class="medals-grid" id="medals-grid"></div>
         </div>
-
-        <!-- 宇航员换装与火箭涂装 -->
-        <div class="section-block">
-          <div class="section-header">
-            <h2 class="section-title">👩‍🚀 换装与涂装</h2>
-            <div class="term-filter" role="tablist">
-              <button type="button" class="shop-tab active" data-shop="all">全部</button>
-              <button type="button" class="shop-tab" data-shop="outfit">雪人</button>
-              <button type="button" class="shop-tab" data-shop="paint">火箭</button>
-            </div>
-          </div>
-          <div class="shop-grid" id="shop-grid"></div>
-        </div>
-      </section>
-
-      <!-- ==================== TAB 4: 🥚 魔法雪灵宠物进化 ==================== -->
-      <section class="tab-panel" id="panel-pet" aria-label="魔法雪灵宠物进化">
-        <div class="pet-sanctuary-card">
-          <div class="stage-header">
-            <div>
-              <span class="hero-kicker" id="pet-stage-badge">阶段 1 · 孵化中</span>
-              <h2 class="section-title big" id="pet-name-heading">神秘冰雪蛋</h2>
-            </div>
-            <span class="lit-progress-chip">经验 <strong id="pet-exp-num">0</strong></span>
-          </div>
-
-          <div class="snowman-bubble" id="pet-bubble" role="status" aria-live="polite">
-            咚咚咚～我在蛋壳里听到你算题啦！
-          </div>
-
-          <div class="pet-stage-wrap" id="pet-stage-wrap" tabindex="0" role="button" aria-label="摸一摸小雪灵">
-            <div class="pet-hearts" id="pet-hearts" aria-hidden="true"></div>
-            <div id="pet-svg-host" class="pet-svg-host"></div>
-          </div>
-
-          <div class="pet-exp-block">
-            <div class="pet-exp-row">
-              <span id="pet-exp-label">距离下一段进化</span>
-              <strong id="pet-exp-progress-text">0 / 25</strong>
-            </div>
-            <div class="daily-goal-track thick">
-              <div class="daily-goal-fill pet-fill" id="pet-exp-fill" style="width: 0%"></div>
-            </div>
-          </div>
-
-          <div class="pet-actions-row">
-            <button type="button" class="primary-cta-btn compact" id="btn-feed-pet">
-              ❄️ 喂 3 朵雪花币 (+15 经验)
-            </button>
-            <button type="button" class="speak-pill-btn wide" id="btn-pet-talk">🗣️ 听雪灵夸夸我</button>
-          </div>
-
-          <div class="pet-forms-block">
-            <h3>选择你的雪灵伙伴属性</h3>
-            <div class="pet-forms-grid" id="pet-forms-grid"></div>
-          </div>
-
-          <div class="pet-roadmap-block">
-            <h3>进化图鉴</h3>
-            <div class="pet-roadmap" id="pet-roadmap"></div>
-          </div>
-        </div>
       </section>
     </main>
 
-    <!-- ==================== 底部 4 大导航栏 ==================== -->
+    <!-- ==================== 底部 3 大导航栏 ==================== -->
     <nav class="bottom-nav" aria-label="主导航栏">
       <button type="button" class="nav-btn active" data-tab="adventure" id="nav-adventure">
-        <span class="nav-icon">📋</span>
-        <span class="nav-label">计划</span>
+        <span class="nav-icon">🗺️</span>
+        <span class="nav-label">冒险</span>
       </button>
       <button type="button" class="nav-btn" data-tab="visual" id="nav-visual">
         <span class="nav-icon">🎬</span>
-        <span class="nav-label">图解</span>
+        <span class="nav-label">动画课</span>
       </button>
-      <button type="button" class="nav-btn" data-tab="rocket" id="nav-rocket">
-        <span class="nav-icon">🚀</span>
-        <span class="nav-label">航天</span>
-      </button>
-      <button type="button" class="nav-btn" data-tab="pet" id="nav-pet">
-        <span class="nav-icon">🥚</span>
-        <span class="nav-label">雪灵</span>
+      <button type="button" class="nav-btn" data-tab="pets" id="nav-pets">
+        <span class="nav-icon">🐉</span>
+        <span class="nav-label">精灵屋</span>
       </button>
     </nav>
   </div>
 
-  <!-- ==================== 闯关 & BOSS 战互动浮层 ==================== -->
+  <!-- ==================== 技能打怪闯关浮层（内置 60fps Canvas 战斗舞台） ==================== -->
   <div class="modal-backdrop hidden" id="quiz-modal" role="dialog" aria-modal="true" aria-labelledby="quiz-category-title">
     <div class="quiz-sheet">
       <div class="quiz-header">
-        <button type="button" class="quiz-close-btn" id="btn-quiz-close">← 返回</button>
+        <button type="button" class="quiz-close-btn" id="btn-quiz-close">← 撤退</button>
         <div class="quiz-meta">
           <span class="quiz-badge" id="quiz-term-badge">上册复习</span>
-          <h2 class="quiz-title" id="quiz-category-title">算术打雪仗</h2>
+          <h2 class="quiz-title" id="quiz-category-title">技能打怪战</h2>
         </div>
-        <div class="quiz-snow-pill">❄️ <span id="quiz-session-snow">0</span></div>
+        <div class="quiz-snow-pill">🍬 <span id="quiz-session-candy">0</span></div>
       </div>
 
-      <div class="boss-arena hidden" id="boss-arena">
-        <div class="boss-avatar-wrap">
-          <span class="boss-avatar" id="boss-avatar">👹</span>
-          <div class="boss-info">
-            <strong id="boss-name-label">冰霜小雪怪</strong>
-            <div class="boss-hearts" id="boss-hearts">❤️❤️❤️❤️</div>
-          </div>
-        </div>
-        <p class="boss-taunt" id="boss-taunt">哼哼！答对题目才能丢雪球赶走我！</p>
+      <!-- 实时 60fps Canvas 精灵技能打怪舞台 -->
+      <div class="battle-canvas-wrap">
+        <canvas id="battle-canvas" class="battle-canvas"></canvas>
       </div>
 
       <div class="quiz-status-strip">
@@ -379,33 +302,34 @@
     </div>
   </div>
 
-  <!-- ==================== 寒假荣誉奖状弹窗 ==================== -->
-  <div class="modal-backdrop hidden" id="cert-modal" role="dialog" aria-modal="true" aria-labelledby="cert-title">
-    <div class="cert-card">
-      <div class="cert-ribbon">🏆 冰雪王国荣誉奖状 🏆</div>
-      <h3 class="cert-title" id="cert-title">一年级寒假宇航小勇士</h3>
-      <p class="cert-rank-badge" id="cert-rank-badge">当前头衔：见习冰雪宇航员</p>
-      <p class="cert-body" id="cert-body">
-        你在寒假里坚持每天学习，表现非常棒！
-      </p>
-      <div class="cert-stats-grid" id="cert-stats-grid"></div>
-      <div class="cert-medals-row" id="cert-medals-row"></div>
-      <p class="cert-stamp">🌟 冰雪航天局颁证 · 可截图保存炫耀哦 🌟</p>
-      <button type="button" class="primary-cta-btn compact" id="btn-close-cert">收好奖状，继续加油！</button>
+  <!-- ==================== 精灵蛋孵化弹窗 ==================== -->
+  <div class="modal-backdrop hidden" id="hatch-modal" role="dialog" aria-modal="true" aria-labelledby="hatch-title">
+    <div class="celebration-card hatch-card">
+      <h3 class="celebration-title" id="hatch-title">🥚 神秘精灵孵化巢</h3>
+      <p class="celebration-desc" id="hatch-subtitle">敲开神秘彩蛋，随机孵化 12 只萌宠恐龙伙伴！（重复自动转化为 +20 精灵进化经验）</p>
+      <div class="egg-stage" id="egg-stage">
+        <div class="egg-emoji" id="egg-emoji">🥚</div>
+        <canvas id="hatched-pet-canvas" width="140" height="140" class="hatched-pet-canvas hidden"></canvas>
+      </div>
+      <div class="hatch-result hidden" id="hatch-result"></div>
+      <div class="celebration-actions">
+        <button type="button" class="primary-cta-btn compact" id="btn-crack-egg">✨ 咚咚敲开精灵蛋！</button>
+        <button type="button" class="ghost-btn" id="btn-close-hatch">返回精灵屋</button>
+      </div>
     </div>
   </div>
 
-  <!-- ==================== 盲盒扭蛋机弹窗 ==================== -->
-  <div class="modal-backdrop hidden" id="gacha-modal" role="dialog" aria-modal="true" aria-labelledby="gacha-title">
-    <div class="celebration-card gacha-card">
-      <h3 class="celebration-title" id="gacha-title">🎰 宇航惊喜扭蛋机</h3>
-      <p class="celebration-desc">抽取雪人宇航装扮或稀有火箭涂装！（重复自动返还 8 ❄️）</p>
-      <div class="gacha-capsule" id="gacha-capsule">🔮</div>
-      <div class="gacha-result hidden" id="gacha-result"></div>
-      <div class="celebration-actions">
-        <button type="button" class="primary-cta-btn compact" id="btn-pull-gacha">✨ 扭一次！</button>
-        <button type="button" class="ghost-btn" id="btn-close-gacha">返回航天基地</button>
-      </div>
+  <!-- ==================== 寒假荣誉奖状弹窗 ==================== -->
+  <div class="modal-backdrop hidden" id="cert-modal" role="dialog" aria-modal="true" aria-labelledby="cert-title">
+    <div class="cert-card">
+      <div class="cert-ribbon">🏆 星灵王国寒假荣誉奖状 🏆</div>
+      <h3 class="cert-title" id="cert-title">一年级寒假王牌驯兽师</h3>
+      <p class="cert-rank-badge" id="cert-rank-badge">当前头衔：见习星灵驯兽师</p>
+      <p class="cert-body" id="cert-body">你在寒假里坚持每天学习，表现非常棒！</p>
+      <div class="cert-stats-grid" id="cert-stats-grid"></div>
+      <div class="cert-medals-row" id="cert-medals-row"></div>
+      <p class="cert-stamp">🌟 星灵冒险学院颁证 · 可截图保存炫耀哦 🌟</p>
+      <button type="button" class="primary-cta-btn compact" id="btn-close-cert">收好奖状，继续冒险！</button>
     </div>
   </div>
 
@@ -431,7 +355,7 @@
       </div>
 
       <div class="parent-summary-grid">
-        <div class="summary-box"><span>雪花币 / 累计</span><strong id="p-total-snow">0</strong></div>
+        <div class="summary-box"><span>糖果余额 / 累计</span><strong id="p-total-candy">0</strong></div>
         <div class="summary-box"><span>累计打卡</span><strong id="p-total-days">0 天</strong></div>
         <div class="summary-box"><span>满星天数</span><strong id="p-map-done">0 / 21</strong></div>
         <div class="summary-box"><span>今日正确率</span><strong id="p-accuracy">100%</strong></div>
@@ -443,8 +367,8 @@
       </div>
 
       <div class="wrong-box-block">
-        <h3>📝 智能错题本（待打败雪怪题目：<span id="p-wrong-num">0</span> 道）</h3>
-        <p class="wrong-box-tip">答错的题目会自动进入错题本，在每天第 3 节「错题雪怪巩固」中优先复现，答对自动清零。</p>
+        <h3>📝 智能错题本（待击败错题怪：<span id="p-wrong-num">0</span> 道）</h3>
+        <p class="wrong-box-tip">答错的题目会自动进入错题本，在每天第 3 节「魔王挑战」中优先复现，答对自动清零。</p>
       </div>
 
       <div class="parent-footer">
@@ -454,6 +378,8 @@
   </div>
 
   <script src="data.js"></script>
+  <script src="visual-labs.js"></script>
+  <script src="pet-canvas.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
