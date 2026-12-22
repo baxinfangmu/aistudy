@@ -1308,9 +1308,50 @@
       if (q.speak) VoiceSpeaker.speak(q.speak);
     },
 
+    buildClockSvg(hour, minute) {
+      const hAng = ((hour % 12) + minute / 60) * 30;
+      const mAng = minute * 6;
+      const nums = Array.from({ length: 12 }, (_, idx) => {
+        const n = idx + 1;
+        const rad = ((n * 30 - 90) * Math.PI) / 180;
+        const x = 60 + Math.cos(rad) * 41;
+        const y = 60 + Math.sin(rad) * 41 + 3.5;
+        return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" font-size="10" font-weight="900" fill="#1d3557">${n}</text>`;
+      }).join("");
+      return `
+        <div class="clock-visual-wrap">
+          <svg class="analog-clock-svg" viewBox="0 0 120 120" width="116" height="116" aria-label="钟面">
+            <circle cx="60" cy="60" r="54" fill="#ffffff" stroke="#339af0" stroke-width="4" />
+            <circle cx="60" cy="60" r="49" fill="none" stroke="#e7f5ff" stroke-width="2" />
+            ${nums}
+            <line x1="60" y1="60" x2="60" y2="23" stroke="#228be6" stroke-width="3.2" stroke-linecap="round" transform="rotate(${mAng} 60 60)" />
+            <line x1="60" y1="60" x2="60" y2="34" stroke="#e03131" stroke-width="4.5" stroke-linecap="round" transform="rotate(${hAng} 60 60)" />
+            <circle cx="60" cy="60" r="4.5" fill="#1d3557" />
+          </svg>
+          <span class="clock-legend">🔴 短针是时针 · 🔵 长针是分针</span>
+        </div>
+      `;
+    },
+
     renderMathFight(q) {
       let visualHtml = "";
-      if (q.placeVisual) {
+      if (q.clockVisual) {
+        visualHtml = this.buildClockSvg(q.clockVisual.hour, q.clockVisual.minute);
+      } else if (q.moneyVisual) {
+        visualHtml = `
+          <div class="money-visual-strip">
+            ${q.moneyVisual.map((m) => `<span class="rmb-chip rmb-${m.kind}">${m.kind === "jiao" ? "🪙" : m.kind === "cost" ? "🛍️" : "💵"} ${m.label}</span>`).join("")}
+          </div>
+        `;
+      } else if (q.lineupVisual) {
+        visualHtml = `
+          <div class="lineup-visual-strip">
+            <span class="lineup-dir">左</span>
+            ${q.lineupVisual.map((em) => `<span class="lineup-item">${em}</span>`).join("")}
+            <span class="lineup-dir">右</span>
+          </div>
+        `;
+      } else if (q.placeVisual) {
         const rods = Array.from({ length: q.placeVisual.tens }, () => `<span class="pv-rod"></span>`).join("");
         const cubes = Array.from({ length: q.placeVisual.ones }, () => `<span class="pv-cube"></span>`).join("");
         visualHtml = `

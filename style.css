@@ -567,6 +567,26 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   display: inline-block; padding: 3px 10px; border-radius: var(--radius-pill);
   background: #f3f0ff; color: #6741d9; font-size: 0.72rem; font-weight: 900;
 }
+.clock-visual-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.analog-clock-svg { filter: drop-shadow(0 4px 10px rgba(34, 139, 230, 0.16)); }
+.clock-legend { font-size: 0.7rem; font-weight: 800; color: var(--ink-secondary); }
+.money-visual-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.rmb-chip {
+  padding: 5px 10px; border-radius: 10px; font-size: 0.82rem; font-weight: 900;
+  border: 1.5px solid #b2f2bb; background: #ebfbee; color: #2b8a3e;
+}
+.rmb-chip.rmb-jiao { border-color: #ffe066; background: #fff9db; color: #b56500; }
+.rmb-chip.rmb-bill { border-color: #a5d8ff; background: #e7f5ff; color: #1971c2; }
+.rmb-chip.rmb-cost { border-color: #ffc9c9; background: #fff5f5; color: #c92a2a; }
+.lineup-visual-strip {
+  display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: nowrap;
+  padding: 6px 8px; border-radius: 14px; background: #ffffff; border: 1.5px solid #dcebf9;
+}
+.lineup-dir {
+  font-size: 0.66rem; font-weight: 900; color: #1971c2;
+  background: #e7f5ff; padding: 2px 5px; border-radius: 6px;
+}
+.lineup-item { font-size: 1.38rem; line-height: 1.1; }
 
 .quiz-feedback { min-height: 22px; text-align: center; font-size: 0.84rem; font-weight: 800; }
 .quiz-feedback.success { color: var(--green-dark); }
@@ -616,14 +636,14 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .poem-prev-line { font-size: 0.92rem; font-weight: 800; color: #1971c2; }
 .skewer-row { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 4px; flex-wrap: nowrap; }
 .skewer-slot {
-  width: clamp(35px, 10.8vw, 44px); height: clamp(35px, 10.8vw, 44px); border-radius: 50%;
+  width: clamp(36px, 11vw, 46px); height: clamp(36px, 11vw, 46px); border-radius: 50%;
   border: 2px dashed #ff8787; background: #fff5f5;
-  display: flex; align-items: center; justify-content: center; font-size: 0.95rem; font-weight: 900; color: #e03131;
-  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-size: 0.74rem; font-weight: 900; color: #e03131;
+  flex-shrink: 0; letter-spacing: -0.02em;
 }
 .skewer-slot.filled {
   border-style: solid; background: radial-gradient(circle at 30% 30%, #ff8787 0%, #e03131 85%);
-  color: #ffffff; box-shadow: 0 4px 10px rgba(224, 49, 49, 0.28);
+  color: #ffffff; font-size: 1.06rem; box-shadow: 0 4px 10px rgba(224, 49, 49, 0.28);
 }
 .poem-pool-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; width: 100%; }
 

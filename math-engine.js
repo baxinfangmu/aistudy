@@ -537,6 +537,278 @@ window.MathQuestionEngine = (function () {
     };
   }
 
+  /* ---------- 12. 上册：基数与序数「第几」 + 比高矮/长短/轻重 ---------- */
+  const LINEUP_ANIMALS = [
+    { emoji: "🐶", name: "小狗" }, { emoji: "🐱", name: "小猫" },
+    { emoji: "🐰", name: "小兔" }, { emoji: "🐼", name: "熊猫" },
+    { emoji: "🐸", name: "青蛙" }, { emoji: "🐥", name: "小鸡" },
+    { emoji: "🦊", name: "狐狸" }, { emoji: "🐵", name: "小猴" }
+  ];
+
+  const SCALE_COMPARE_BANK = [
+    { expr: "⚖️ 1个🍉 ＝ 3个🍎", prompt: "【比轻重】天平平衡时，1 个西瓜和 3 个苹果一样重，谁更重？", speak: "一个西瓜和三个苹果一样重，西瓜和苹果谁更重？", choices: ["🍉 西瓜更重", "🍎 苹果更重", "一样重", "无法比较"], answer: "🍉 西瓜更重", hint: "要 3 个苹果才能抵上 1 个西瓜，所以 1 个西瓜比 1 个苹果重得多！" },
+    { expr: "⚖️ 1只🐶 ＝ 2只🐱", prompt: "【比轻重】跷跷板上 1 只小狗和 2 只小猫一样重，谁更轻？", speak: "一只小狗和两只小猫一样重，谁更轻？", choices: ["🐱 小猫更轻", "🐶 小狗更轻", "一样轻", "无法比较"], answer: "🐱 小猫更轻", hint: "2 只小猫才抵上 1 只小狗，所以 1 只小猫更轻！" },
+    { expr: "🦒 身高 vs 🐰 身高 vs 🐘 身高", prompt: "【比高矮】长颈鹿比大象高，大象比小兔高，谁最矮？", speak: "长颈鹿比大象高，大象比小兔高，谁最矮？", choices: ["🐰 小兔最矮", "🐘 大象最矮", "🦒 长颈鹿最矮", "一样高"], answer: "🐰 小兔最矮", hint: "从高到矮排队：长颈鹿 > 大象 > 小兔，所以小兔最矮！" },
+    { expr: "📏 绳子比长短", prompt: "【比长短】红绳子绕笔盒 2 圈，蓝绳子绕同一个笔盒 3 圈，哪根绳子更长？", speak: "红绳子绕笔盒两圈，蓝绳子绕同一个笔盒三圈，哪根绳子更长？", choices: ["🔵 蓝绳子更长", "🔴 红绳子更长", "一样长", "无法比较"], answer: "🔵 蓝绳子更长", hint: "绕的圈数越多，说明绳子越长！3 圈比 2 圈多，所以蓝绳子更长！" }
+  ];
+
+  function genOrdinalCompare() {
+    const roll = randInt(0, 2);
+    if (roll < 2) {
+      const len = randInt(6, 7);
+      const lineup = shuffle(LINEUP_ANIMALS).slice(0, len);
+      const fromLeft = Math.random() < 0.6;
+      const pos = randInt(2, len - 1); // 1-indexed
+      const idx = fromLeft ? pos - 1 : len - pos;
+      const target = lineup[idx];
+      if (roll === 0) {
+        const wrongChoices = shuffle(lineup.filter((a) => a.emoji !== target.emoji)).slice(0, 3);
+        return {
+          id: nextId("ord_who"),
+          term: "g1s1",
+          expr: `${fromLeft ? "➡️ 从左数" : "⬅️ 从右数"} 第 ${pos} 只`,
+          lineupVisual: lineup.map((a) => a.emoji),
+          prompt: `【基数与序数】一共 ${len} 只小动物排队，${fromLeft ? "从左往右" : "从右往左"}数，第 ${pos} 只是谁？`,
+          speak: `一共${len}只小动物排队，${fromLeft ? "从左往右" : "从右往左"}数，第${pos}只是谁？`,
+          choices: shuffle([target, ...wrongChoices]).map((a) => `${a.emoji} ${a.name}`),
+          answer: `${target.emoji} ${target.name}`,
+          hint: `${fromLeft ? "从左边第1只" : "从右边第1只"}开始一个个数到第 ${pos} 只，正好是 ${target.emoji} ${target.name}！`
+        };
+      }
+      const ansText = `第 ${pos} 个`;
+      const altNums = makeNumChoices(pos, 1, len, [-2, -1, 1, 2]).map((n) => `第 ${n} 个`);
+      return {
+        id: nextId("ord_pos"),
+        term: "g1s1",
+        expr: `${target.emoji} ${target.name} 排在第几个？`,
+        lineupVisual: lineup.map((a) => a.emoji),
+        prompt: `【基数与序数】${fromLeft ? "从左往右" : "从右往左"}数，${target.emoji} ${target.name} 排在第几个？`,
+        speak: `${fromLeft ? "从左往右" : "从右往左"}数，${target.name}排在第几个？`,
+        choices: shuffle(altNums),
+        answer: ansText,
+        hint: `伸出小手指${fromLeft ? "从左" : "从右"}开始数 1、2……数到 ${target.emoji} 正好是第 ${pos} 个！`
+      };
+    }
+    const item = pick(SCALE_COMPARE_BANK);
+    return { ...item, id: nextId("scale"), term: "g1s1" };
+  }
+
+  /* ---------- 13. 一下四单元进阶：两位数进位加 & 退位减 ---------- */
+  function genTwoDigitRegroup(op = "mix") {
+    const isAdd = op === "add" ? true : op === "sub" ? false : Math.random() < 0.52;
+    if (isAdd) {
+      if (Math.random() < 0.45) {
+        // 两位数加一位数（进位）：如 28 + 5
+        const t = randInt(2, 7);
+        const o1 = randInt(5, 9);
+        const b = randInt(10 - o1, 9);
+        const a = t * 10 + o1, ans = a + b;
+        return {
+          id: nextId("rg_a1"),
+          term: "g1s2",
+          expr: `${a} + ${b} = ?`,
+          prompt: "【一下进阶·进位加法】个位满十记得向十位进 1 哦！",
+          speak: `${a}加${b}等于多少？注意个位满十进一。`,
+          choices: makeNumChoices(ans, 20, 99, [-10, -1, 1, 10]),
+          answer: ans,
+          hint: `个位 ${o1}+${b}=${o1 + b}，满十进一，再加上十位 ${t * 10} 等于 ${ans}！`
+        };
+      }
+      // 两位数加两位数（进位）：如 37 + 26
+      const t1 = randInt(1, 5);
+      const t2 = randInt(1, 7 - t1);
+      const o1 = randInt(4, 9);
+      const o2 = randInt(10 - o1, 9);
+      const a = t1 * 10 + o1, b = t2 * 10 + o2, ans = a + b;
+      return {
+        id: nextId("rg_a2"),
+        term: "g1s2",
+        expr: `${a} + ${b} = ?`,
+        prompt: "【一下进阶·两位数进位加】个位满十向十位进 1！",
+        speak: `${a}加${b}等于多少？`,
+        choices: makeNumChoices(ans, 20, 99, [-10, -1, 1, 10]),
+        answer: ans,
+        hint: `个位 ${o1}+${o2}=${o1 + o2}（写 ${ans % 10} 进 1），十位 ${t1}+${t2}+1=${Math.floor(ans / 10)}，等于 ${ans}！`
+      };
+    }
+    if (Math.random() < 0.45) {
+      // 两位数减一位数（退位）：如 43 - 6
+      const t = randInt(2, 9);
+      const o1 = randInt(1, 7);
+      const b = randInt(o1 + 1, 9);
+      const a = t * 10 + o1, ans = a - b;
+      return {
+        id: nextId("rg_s1"),
+        term: "g1s2",
+        expr: `${a} − ${b} = ?`,
+        prompt: "【一下进阶·退位减法】个位不够减，向十位借 1 当 10！",
+        speak: `${a}减${b}等于多少？注意退位。`,
+        choices: makeNumChoices(ans, 10, 95, [-10, -1, 1, 10]),
+        answer: ans,
+        hint: `个位 ${o1} 不够减 ${b}，借 1 个十变成 ${10 + o1}−${b}=${10 + o1 - b}，十位剩 ${t - 1}，等于 ${ans}！`
+      };
+    }
+    // 两位数减两位数（退位）：如 52 - 18
+    const t1 = randInt(4, 9);
+    const t2 = randInt(1, t1 - 2);
+    const o1 = randInt(1, 7);
+    const o2 = randInt(o1 + 1, 9);
+    const a = t1 * 10 + o1, b = t2 * 10 + o2, ans = a - b;
+    return {
+      id: nextId("rg_s2"),
+      term: "g1s2",
+      expr: `${a} − ${b} = ?`,
+      prompt: "【一下进阶·两位数退位减】个位不够减，向十位借 1 当 10！",
+      speak: `${a}减${b}等于多少？`,
+      choices: makeNumChoices(ans, 10, 90, [-10, -1, 1, 10]),
+      answer: ans,
+      hint: `个位 ${10 + o1}−${o2}=${10 + o1 - o2}，十位 ${t1} 借走 1 剩 ${t1 - 1}，${t1 - 1}−${t2}=${Math.floor(ans / 10)}，等于 ${ans}！`
+    };
+  }
+
+  /* ---------- 14. 生活数学：认识钟表（整时 & 半时 & 过1小时） ---------- */
+  function genClockTime() {
+    const hour = randInt(1, 12);
+    const roll = randInt(0, 2);
+    if (roll === 0) {
+      // 整时
+      const ans = `${hour}时`;
+      const alt = shuffle([
+        `${(hour % 12) + 1}时`,
+        `${hour === 1 ? 12 : hour - 1}时`,
+        `${hour}时半`,
+        `12时`
+      ].filter((x) => x !== ans)).slice(0, 3);
+      return {
+        id: nextId("clk_full"),
+        term: "g1s1",
+        expr: "钟面上现在是几时？",
+        clockVisual: { hour, minute: 0 },
+        prompt: "【认识钟表】蓝长分针指向 12，红短时针指向几，就是几时整！",
+        speak: "看一看钟面，现在是几时？",
+        choices: shuffle([ans, ...alt]),
+        answer: ans,
+        hint: `长分针正好指着 12，短时针指着 ${hour}，所以现在是 ${hour} 时整（${hour}:00）！`
+      };
+    }
+    if (roll === 1) {
+      // 半时
+      const ans = `${hour}时半`;
+      const nextH = (hour % 12) + 1;
+      const alt = shuffle([
+        `${hour}时`,
+        `${nextH}时半`,
+        `${nextH}时`,
+        `6时`
+      ].filter((x) => x !== ans)).slice(0, 3);
+      return {
+        id: nextId("clk_half"),
+        term: "g1s1",
+        expr: "钟面上现在是几时半？",
+        clockVisual: { hour, minute: 30 },
+        prompt: "【认识钟表】蓝长分针指向 6 表示半时，看看红短时针刚走过数字几？",
+        speak: "分针指向6，看一看钟面现在是几时半？",
+        choices: shuffle([ans, ...alt]),
+        answer: ans,
+        hint: `分针指着 6 是半时，时针走过 ${hour} 在 ${hour} 和 ${nextH} 中间，所以是 ${hour} 时半（${hour}:30）！`
+      };
+    }
+    // 过 1 小时是几时
+    const afterH = (hour % 12) + 1;
+    const ans = `${afterH}时`;
+    const alt = shuffle([
+      `${hour}时`,
+      `${(afterH % 12) + 1}时`,
+      `${hour === 1 ? 12 : hour - 1}时`
+    ].filter((x) => x !== ans)).slice(0, 3);
+    return {
+      id: nextId("clk_next"),
+      term: "g1s1",
+      expr: `再过 1 小时是几时？`,
+      clockVisual: { hour, minute: 0 },
+      prompt: `【认识钟表】现在是 ${hour} 时，再过 1 小时是几时？`,
+      speak: `现在钟面上是${hour}时，再过一小时是几时？`,
+      choices: shuffle([ans, ...alt]),
+      answer: ans,
+      hint: `现在是 ${hour} 时，时针再往前走 1 大格就是 ${afterH} 时！`
+    };
+  }
+
+  /* ---------- 15. 生活数学：认识人民币（元角分换算 & 购物找零） ---------- */
+  function genRmbMoney() {
+    const roll = randInt(0, 2);
+    if (roll === 0) {
+      // 元角换算：X 元 Y 角 = ? 角
+      const yuan = randInt(1, 5);
+      const jiao = randInt(1, 9);
+      const ans = `${yuan * 10 + jiao}角`;
+      const numOpts = makeNumChoices(yuan * 10 + jiao, 10, 99, [-10, 10, -1, 1]).map((n) => `${n}角`);
+      return {
+        id: nextId("rmb_conv"),
+        term: "g1s2",
+        expr: `${yuan}元${jiao}角 ＝ ( ? ) 角`,
+        moneyVisual: [
+          ...Array.from({ length: yuan }, () => ({ label: "1元", kind: "yuan" })),
+          { label: `${jiao}角`, kind: "jiao" }
+        ],
+        prompt: `【认识人民币】1 元 = 10 角，${yuan} 元 ${jiao} 角一共是多少角？`,
+        speak: `1元等于10角，${yuan}元${jiao}角一共是多少角？`,
+        choices: shuffle(numOpts),
+        answer: ans,
+        hint: `${yuan} 元是 ${yuan * 10} 角，加上 ${jiao} 角就是 ${yuan * 10 + jiao} 角！`
+      };
+    }
+    if (roll === 1) {
+      // 角换算元角：15 角 = 1 元 5 角
+      const yuan = randInt(1, 4);
+      const jiao = randInt(1, 9);
+      const totalJiao = yuan * 10 + jiao;
+      const ans = `${yuan}元${jiao}角`;
+      const alt = [
+        `${yuan + 1}元${jiao}角`,
+        `${jiao}元${yuan}角`,
+        `${yuan}元${Math.max(1, (jiao % 9) + 1)}角`
+      ].filter((x) => x !== ans);
+      while (alt.length < 3) alt.push(`${yuan + 2}元${jiao}角`);
+      return {
+        id: nextId("rmb_split"),
+        term: "g1s2",
+        expr: `${totalJiao}角 ＝ ?`,
+        moneyVisual: [{ label: `${totalJiao}角`, kind: "jiao" }],
+        prompt: `【认识人民币】满 10 角换成 1 元，${totalJiao} 角等于几元几角？`,
+        speak: `${totalJiao}角等于几元几角？`,
+        choices: shuffle([ans, ...alt.slice(0, 3)]),
+        answer: ans,
+        hint: `把 ${totalJiao} 角分成 ${yuan * 10} 角和 ${jiao} 角，${yuan * 10} 角 = ${yuan} 元，合起来是 ${ans}！`
+      };
+    }
+    // 小小收银员：购物找零
+    const goods = shuffle([
+      { icon: "✏️", name: "铅笔", price: randInt(2, 4) },
+      { icon: "📓", name: "本子", price: randInt(3, 5) },
+      { icon: "🍦", name: "雪糕", price: randInt(2, 5) },
+      { icon: "🎈", name: "气球", price: randInt(1, 4) },
+      { icon: "🧸", name: "挂件", price: randInt(4, 6) }
+    ]);
+    const g1 = goods[0], g2 = goods[1];
+    const cost = g1.price + g2.price;
+    const pay = cost <= 10 ? 10 : 20;
+    const change = pay - cost;
+    const ans = `${change}元`;
+    const opts = makeNumChoices(change, 0, pay, [-2, -1, 1, 2]).map((n) => `${n}元`);
+    return {
+      id: nextId("rmb_shop"),
+      term: "g1s2",
+      expr: `${g1.icon}${g1.price}元 + ${g2.icon}${g2.price}元，付${pay}元找回？`,
+      moneyVisual: [{ label: `付 ${pay}元`, kind: "bill" }, { label: `共花 ${cost}元`, kind: "cost" }],
+      prompt: `【小小收银员】买${g1.name}（${g1.price}元）和${g2.name}（${g2.price}元），付 ${pay} 元应找回几元？`,
+      speak: `买${g1.name}${g1.price}元和${g2.name}${g2.price}元，付${pay}元应找回几元？`,
+      choices: shuffle(opts),
+      answer: ans,
+      hint: `先算一共花了 ${g1.price}+${g2.price}=${cost} 元，再算 ${pay}−${cost}=${change} 元！`
+    };
+  }
+
   /* ---------- 统一按专题批量生成不重复题目 ---------- */
   function generate(topic = "add_sub_10", count = 4) {
     const items = [];
@@ -551,26 +823,32 @@ window.MathQuestionEngine = (function () {
         case "chain_10": return genAddSub10("chain");
         case "add_sub_10": return genAddSub10("mix");
         case "compare_num": return genCompareAndTeen(false);
+        case "ordinal_compare": return genOrdinalCompare();
+        case "s1_compare_ord": return pick([genOrdinalCompare, () => genCompareAndTeen(false)])();
         case "teen_11_20": return genCompareAndTeen(true);
+        case "clock_time": return genClockTime();
+        case "teen_and_clock": return pick([() => genCompareAndTeen(true), genClockTime])();
         case "solid_shapes": return genSolidShape();
         case "word_picture": return genWordPicture();
         case "make_ten_20": return genMakeTen20();
-        case "g1s1_mix": return pick([genSplitCompose, () => genAddSub10("mix"), () => genCompareAndTeen(false), genWordPicture, genMakeTen20])();
+        case "g1s1_mix": return pick([genSplitCompose, genOrdinalCompare, () => genAddSub10("mix"), genClockTime, genWordPicture, genMakeTen20])();
         case "break_ten_20": return genBreakTen20();
         case "classify_items": return genClassify();
         case "place_100": return genPlace100();
         case "tens_only": return genTensAddSub("tens");
         case "tens_add_sub": return genTensAddSub("mix");
-        case "two_digit_add": return genTwoDigitCalc("add");
-        case "two_digit_sub": return genTwoDigitCalc("sub");
-        case "two_digit_calc": return genTwoDigitCalc("mix");
-        case "g1s2_mix": return pick([genBreakTen20, genClassify, genPlace100, () => genTensAddSub("mix"), () => genTwoDigitCalc("mix")])();
-        case "all_mix": return pick([genSplitCompose, () => genAddSub10("mix"), genMakeTen20, genBreakTen20, genPlace100, () => genTensAddSub("mix"), () => genTwoDigitCalc("mix")])();
+        case "two_digit_add": return Math.random() < 0.5 ? genTwoDigitCalc("add") : genTwoDigitRegroup("add");
+        case "two_digit_sub": return Math.random() < 0.5 ? genTwoDigitCalc("sub") : genTwoDigitRegroup("sub");
+        case "two_digit_regroup": return genTwoDigitRegroup("mix");
+        case "two_digit_calc": return pick([() => genTwoDigitCalc("mix"), () => genTwoDigitRegroup("mix")])();
+        case "rmb_money": return genRmbMoney();
+        case "g1s2_mix": return pick([genBreakTen20, genClassify, genPlace100, () => genTensAddSub("mix"), () => genTwoDigitRegroup("mix"), genRmbMoney])();
+        case "all_mix": return pick([genSplitCompose, genOrdinalCompare, genClockTime, genMakeTen20, genBreakTen20, genPlace100, () => genTwoDigitRegroup("mix"), genRmbMoney])();
         default: return genAddSub10("mix");
       }
     };
 
-    while (items.length < count && guard < 40) {
+    while (items.length < count && guard < 48) {
       const q = makeOne();
       if (!seenExpr.has(q.expr)) {
         seenExpr.add(q.expr);
