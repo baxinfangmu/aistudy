@@ -148,6 +148,13 @@ window.VisualMathLabs = (function () {
         crates: [],      // [{ val, label, bg, x, y, homeX, homeY, w, h }]
         animFlying: null,
         completed: false
+      },
+      place: {
+        tens: 2,
+        ones: 8,
+        animType: null, // null | "carry" | "borrow"
+        animT: 0,
+        completed: false
       }
     },
 
@@ -200,6 +207,8 @@ window.VisualMathLabs = (function () {
         this.resetMake10();
       } else if (labId === "lab_number_line") {
         this.resetNumberLine();
+      } else if (labId === "lab_place_value") {
+        this.resetPlaceValue();
       } else if (labId === "lab_shapes") {
         this.initShapesPreset(this.state.shapes.preset, true);
       } else if (labId === "lab_pattern") {
@@ -217,6 +226,7 @@ window.VisualMathLabs = (function () {
     runDemo() {
       if (this.activeLabId === "lab_make_ten") this.startMake10Demo();
       else if (this.activeLabId === "lab_number_line") this.startFrogDemo();
+      else if (this.activeLabId === "lab_place_value") this.startPlaceDemo();
       else if (this.activeLabId === "lab_shapes") this.startShapesDemo();
       else if (this.activeLabId === "lab_pattern") this.startPatternDemo();
     },
@@ -1182,6 +1192,265 @@ window.VisualMathLabs = (function () {
     },
 
     /* ========================================================================
+       LAB 5: 十位个位积木实验室（满十进一 / 退一当十 60fps 物理合体与拆散）
+       ======================================================================== */
+    numToZh(n) {
+      const d = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
+      if (n < 10) return d[n];
+      const t = Math.floor(n / 10), o = n % 10;
+      return `${t === 1 ? "" : d[t]}十${o === 0 ? "" : d[o]}`;
+    },
+
+    resetPlaceValue() {
+      const s = this.state.place;
+      s.tens = 2;
+      s.ones = 9;
+      s.animType = null;
+      s.animT = 0;
+      s.completed = false;
+      this.updateCaption();
+    },
+
+    startPlaceDemo() {
+      const s = this.state.place;
+      if (s.animType) return;
+      // 如果个位不是 9，先设为 29 演示最经典的“29 + 1 满十进一变 30”！
+      if (s.ones < 9) {
+        s.tens = Math.min(8, Math.max(1, s.tens));
+        s.ones = 9;
+      }
+      this.changePlaceValue(1);
+    },
+
+    changePlaceValue(delta) {
+      const s = this.state.place;
+      if (s.animType) return;
+      const cur = s.tens * 10 + s.ones;
+      const next = cur + delta;
+      if (next < 0 || next > 99) {
+        this.sfx("wrong");
+        return;
+      }
+      if (delta === 1 && s.ones === 9) {
+        // 触发满十进一动画！
+        s.ones = 10;
+        s.animType = "carry";
+        s.animT = 0;
+        this.sfx("tap");
+        return;
+      }
+      if (delta === -1 && s.ones === 0 && s.tens > 0) {
+        // 触发退一当十动画！
+        s.animType = "borrow";
+        s.animT = 0;
+        this.sfx("tap");
+        return;
+      }
+      s.tens = Math.floor(next / 10);
+      s.ones = next % 10;
+      this.sfx("tap");
+      this.renderControls();
+      this.updateCaption();
+    },
+
+    drawTenRod(ctx, x, y, w, h) {
+      ctx.save();
+      ctx.fillStyle = "#40c057";
+      ctx.strokeStyle = "#2b8a3e";
+      ctx.lineWidth = 1.6;
+      drawRoundedRect(ctx, x, y, w, h, 4);
+      ctx.fill();
+      ctx.stroke();
+      // 10 小格刻度线
+      ctx.strokeStyle = "rgba(255,255,255,0.55)";
+      ctx.lineWidth = 1;
+      const seg = h / 10;
+      for (let i = 1; i < 10; i++) {
+        ctx.beginPath();
+        ctx.moveTo(x + 1, y + i * seg);
+        ctx.lineTo(x + w - 1, y + i * seg);
+        ctx.stroke();
+      }
+      ctx.restore();
+    },
+
+    drawPlaceValue(dt) {
+      const ctx = this.ctx;
+      const W = this.width;
+      const H = this.height;
+      const s = this.state.place;
+
+      // Clean warm background
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, "#f5fbff");
+      bg.addColorStop(1, "#eef9f1");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      const val = s.animType === "carry" ? s.tens * 10 + 9 : s.tens * 10 + s.ones;
+      // Top big number readout
+      ctx.fillStyle = "#1d3557";
+      ctx.font = 'bold 14px "PingFang SC", sans-serif';
+      ctx.textAlign = "center";
+      ctx.fillText(
+        s.animType === "carry"
+          ? "✨ 满十进一！10 个黄色方块合体成 1 根十位绿条！"
+          : s.animType === "borrow"
+            ? "✨ 退一当十！1 根十位绿条拆成 10 个黄色方块！"
+            : `当前数字：${val}（读作：${this.numToZh(val)}）`,
+        W / 2, 23
+      );
+
+      // Two columns: Tens (left) | Ones (right)
+      const colGap = 10;
+      const colW = Math.floor((W - 32 - colGap) / 2);
+      const colY = 38;
+      const colH = 210;
+      const leftX = 16;
+      const rightX = 16 + colW + colGap;
+
+      // Tens Card
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#8ce99a";
+      ctx.lineWidth = 2;
+      drawRoundedRect(ctx, leftX, colY, colW, colH, 14);
+      ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = "#2b8a3e";
+      ctx.font = '900 13px "PingFang SC", sans-serif';
+      ctx.textAlign = "center";
+      ctx.fillText(`十位：${s.tens} 个十`, leftX + colW / 2, colY + 20);
+
+      // Draw Ten-Rods (up to 9)
+      const rodW = Math.min(13, Math.floor((colW - 24) / 9) - 2);
+      const rodH = 128;
+      const rodGap = 3;
+      const drawTensCount = s.animType === "borrow" ? s.tens - 1 : s.tens;
+      const rodsRowW = drawTensCount * rodW + Math.max(0, drawTensCount - 1) * rodGap;
+      const rodStartX = leftX + (colW - rodsRowW) / 2;
+      for (let i = 0; i < drawTensCount; i++) {
+        this.drawTenRod(ctx, rodStartX + i * (rodW + rodGap), colY + 34, rodW, rodH);
+      }
+
+      // Tens digit footer
+      ctx.fillStyle = "#ebfbee";
+      drawRoundedRect(ctx, leftX + 18, colY + colH - 36, colW - 36, 28, 9);
+      ctx.fill();
+      ctx.fillStyle = "#2b8a3e";
+      ctx.font = '900 18px "PingFang SC", sans-serif';
+      ctx.fillText(String(s.tens), leftX + colW / 2, colY + colH - 16);
+
+      // Ones Card
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#ffd8a8";
+      ctx.lineWidth = 2;
+      drawRoundedRect(ctx, rightX, colY, colW, colH, 14);
+      ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = "#d9480f";
+      ctx.font = '900 13px "PingFang SC", sans-serif';
+      ctx.textAlign = "center";
+      ctx.fillText(`个位：${s.animType === "carry" ? 10 : s.ones} 个一`, rightX + colW / 2, colY + 20);
+
+      // Draw Ones blocks (2 cols × 5 rows)
+      const obSize = 21;
+      const obGap = 5;
+      const gridW = 2 * obSize + obGap;
+      const gridStartX = rightX + (colW - gridW) / 2;
+      const gridStartY = colY + 36;
+      const oneSlot = (i) => ({
+        x: gridStartX + (i % 2) * (obSize + obGap),
+        y: gridStartY + Math.floor(i / 2) * (obSize + obGap)
+      });
+
+      if (!s.animType) {
+        for (let i = 0; i < s.ones; i++) {
+          const p = oneSlot(i);
+          draw3DBlock(ctx, p.x, p.y, obSize, "#ffa94d", "rgba(255,255,255,0.45)");
+        }
+      } else if (s.animType === "carry") {
+        s.animT += dt * 1.15;
+        const p = Math.min(1, s.animT);
+        if (p < 0.48) {
+          // 10 yellow blocks squeeze into a tall stack in the Ones column
+          const ep = easeInOutCubic(p / 0.48);
+          for (let i = 0; i < 10; i++) {
+            const src = oneSlot(i);
+            const tx = rightX + colW / 2 - rodW / 2;
+            const ty = colY + 34 + i * (rodH / 10);
+            const bx = src.x + (tx - src.x) * ep;
+            const by = src.y + (ty - src.y) * ep;
+            draw3DBlock(ctx, bx, by, obSize * (1 - ep * 0.38), "#ffa94d", "rgba(255,255,255,0.5)");
+          }
+        } else {
+          // Fused green Ten-Rod glides into Tens column!
+          const ep = easeInOutCubic((p - 0.48) / 0.52);
+          const sx = rightX + colW / 2 - rodW / 2;
+          const tx = leftX + colW / 2 + (s.tens * (rodW + rodGap)) / 2;
+          const gx = sx + (tx - sx) * ep;
+          const gy = colY + 34 - Math.sin(ep * Math.PI) * 26;
+          this.drawTenRod(ctx, gx, gy, rodW, rodH);
+        }
+        if (p >= 1) {
+          s.animType = null;
+          s.tens += 1;
+          s.ones = 0;
+          s.completed = true;
+          spawnSparkles(this.particles, leftX + colW / 2, colY + 95, ["#40c057", "#ffd43b", "#ffffff"], 26);
+          this.sfx("lightUp");
+          const nv = s.tens * 10;
+          this.speak(`满十进一！10个一合体变成1个十，现在是${nv}！`);
+          this.renderControls();
+          this.updateCaption();
+        }
+      } else if (s.animType === "borrow") {
+        s.animT += dt * 1.2;
+        const p = Math.min(1, s.animT);
+        if (p < 0.45) {
+          const ep = easeInOutCubic(p / 0.45);
+          const sx = leftX + colW / 2;
+          const tx = rightX + colW / 2 - rodW / 2;
+          this.drawTenRod(ctx, sx + (tx - sx) * ep, colY + 34 - Math.sin(ep * Math.PI) * 24, rodW, rodH);
+        } else {
+          const ep = easeOutCubic((p - 0.45) / 0.55);
+          for (let i = 0; i < 9; i++) {
+            const dst = oneSlot(i);
+            const sx = rightX + colW / 2 - obSize / 2;
+            const sy = colY + 34 + i * (rodH / 10);
+            draw3DBlock(ctx, sx + (dst.x - sx) * ep, sy + (dst.y - sy) * ep, obSize, "#ffa94d", "rgba(255,255,255,0.45)");
+          }
+        }
+        if (p >= 1) {
+          s.animType = null;
+          s.tens -= 1;
+          s.ones = 9;
+          s.completed = true;
+          spawnSparkles(this.particles, rightX + colW / 2, colY + 100, ["#ffa94d", "#ffd43b"], 20);
+          this.sfx("lightUp");
+          const nv = s.tens * 10 + 9;
+          this.speak(`退一当十！1个十拆成10个一，拿走1个还剩${nv}！`);
+          this.renderControls();
+          this.updateCaption();
+        }
+      }
+
+      // Ones digit footer
+      ctx.fillStyle = "#fff4e6";
+      drawRoundedRect(ctx, rightX + 18, colY + colH - 36, colW - 36, 28, 9);
+      ctx.fill();
+      ctx.fillStyle = "#d9480f";
+      ctx.font = '900 18px "PingFang SC", sans-serif';
+      ctx.fillText(String(s.animType === "carry" ? 0 : s.ones), rightX + colW / 2, colY + colH - 16);
+
+      ctx.fillStyle = "#5b7390";
+      ctx.font = '700 11px "PingFang SC", sans-serif';
+      ctx.textAlign = "center";
+      ctx.fillText("💡 点击左边绿框 +10，点击右边橙框 +1，试试满十进一！", W / 2, H - 14);
+
+      updateAndDrawParticles(ctx, this.particles, dt);
+    },
+
+    /* ========================================================================
        统一触摸拖拽交互（Pointer Events — iPhone Safari 原生流畅支持）
        ======================================================================== */
     getCanvasPt(e) {
@@ -1196,6 +1465,14 @@ window.VisualMathLabs = (function () {
       const cvs = this.canvas;
       cvs.addEventListener("pointerdown", (e) => {
         const pt = this.getCanvasPt(e);
+
+        if (this.activeLabId === "lab_place_value") {
+          if (pt.y >= 36 && pt.y <= 255) {
+            if (pt.x < this.width / 2) this.changePlaceValue(10);
+            else this.changePlaceValue(1);
+          }
+          return;
+        }
 
         if (this.activeLabId === "lab_make_ten") {
           const s = this.state.make10;
@@ -1463,6 +1740,22 @@ window.VisualMathLabs = (function () {
             this.renderControls();
           });
         });
+      } else if (this.activeLabId === "lab_place_value") {
+        const s = this.state.place;
+        const val = s.tens * 10 + s.ones;
+        host.innerHTML = `
+          <div class="lab-stepper-row">
+            <button type="button" class="step-mini-btn wide" id="pv-m10">−10</button>
+            <button type="button" class="step-mini-btn wide" id="pv-m1">−1</button>
+            <strong class="step-num">${val}</strong>
+            <button type="button" class="step-mini-btn wide" id="pv-p1">+1</button>
+            <button type="button" class="step-mini-btn wide" id="pv-p10">+10</button>
+          </div>
+        `;
+        document.getElementById("pv-m10").addEventListener("click", () => this.changePlaceValue(-10));
+        document.getElementById("pv-m1").addEventListener("click", () => this.changePlaceValue(-1));
+        document.getElementById("pv-p1").addEventListener("click", () => this.changePlaceValue(1));
+        document.getElementById("pv-p10").addEventListener("click", () => this.changePlaceValue(10));
       }
     },
 
@@ -1501,6 +1794,14 @@ window.VisualMathLabs = (function () {
           ? `${s.start} ${s.mode === "add" ? "+" : "−"} ${s.steps} = ${ans}`
           : `点击演示或荷叶，点亮数轴跳跃公式 🐸`;
         this.formulaHost.classList.toggle("revealed", s.completed);
+      } else if (this.activeLabId === "lab_place_value") {
+        const s = this.state.place;
+        const val = s.tens * 10 + s.ones;
+        this.captionHost.textContent = s.completed
+          ? `太神奇啦！10 个一合起来正好等于 1 个十，反过来 1 个十也能拆成 10 个一。现在数字是 ${val}（${s.tens}个十 + ${s.ones}个一）！`
+          : `现在是 ${val}（${s.tens} 个十和 ${s.ones} 个一），点「▶ 演示物理动画」或点「+1」看看个位满 10 会发生什么魔法！`;
+        this.formulaHost.textContent = `${val} = ${s.tens * 10} + ${s.ones}（${s.tens} 个十和 ${s.ones} 个一 · 读作：${this.numToZh(val)}）`;
+        this.formulaHost.classList.toggle("revealed", s.completed);
       } else if (this.activeLabId === "lab_shapes") {
         const s = this.state.shapes;
         const formulas = [
@@ -1509,7 +1810,7 @@ window.VisualMathLabs = (function () {
           "1 个三角形屋顶 + 1 个正方形墙壁 ➔ 1 座小房子"
         ];
         this.captionHost.textContent = s.completed
-          ? `太棒啦！你亲眼见证了图形旋转贴合的魔法，以后做下册平面图形题再也不会错！`
+          ? `太棒啦！你亲眼见证了图形旋转贴合的魔法，以后做平面图形题再也不会错！`
           : `点「▶ 演示物理动画」看自动 180° 丝滑旋转贴合，或者自己拖图形、轻点旋转来拼！`;
         this.formulaHost.textContent = s.completed ? formulas[s.preset] : "拼合成功后解锁几何规律卡片 🔺";
         this.formulaHost.classList.toggle("revealed", s.completed);
@@ -1531,6 +1832,7 @@ window.VisualMathLabs = (function () {
         if (this.canvas && this.canvas.offsetParent !== null) {
           if (this.activeLabId === "lab_make_ten") this.drawMake10(dt);
           else if (this.activeLabId === "lab_number_line") this.drawNumberLine(dt);
+          else if (this.activeLabId === "lab_place_value") this.drawPlaceValue(dt);
           else if (this.activeLabId === "lab_shapes") this.drawShapesLab(dt);
           else if (this.activeLabId === "lab_pattern") this.drawPatternLab(dt);
         }

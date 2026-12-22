@@ -5,6 +5,7 @@
   "use strict";
 
   const DATA = window.STARPET_DATA;
+  const MATH_ENGINE = window.MathQuestionEngine;
   const LABS = window.VisualMathLabs;
   const PET_GFX = window.StarPetCanvas;
 
@@ -139,6 +140,7 @@
           bossWins: 0
         },
         wrongIds: [],
+        wrongBank: {},
         visualCompleted: [],
         settings: {
           soundEnabled: true,
@@ -171,6 +173,7 @@
               bossWins: Number(p.stats?.bossWins || 0)
             },
             wrongIds: Array.isArray(p.wrongIds) ? p.wrongIds : [],
+            wrongBank: p.wrongBank && typeof p.wrongBank === "object" ? p.wrongBank : {},
             visualCompleted: Array.isArray(p.visualCompleted) ? p.visualCompleted : [],
             checkInDates: Array.isArray(p.checkInDates) ? p.checkInDates : [],
             dailyHistory: p.dailyHistory && typeof p.dailyHistory === "object" ? p.dailyHistory : def.dailyHistory,
@@ -246,15 +249,22 @@
       this.save(state);
     },
 
-    recordAnswer(state, qId, isCorrect, earned = 0) {
+    recordAnswer(state, qId, isCorrect, earned = 0, snapshot = null) {
       const rec = this.ensureToday(state);
       rec.answered += 1;
+      if (!state.wrongBank || typeof state.wrongBank !== "object") state.wrongBank = {};
       if (isCorrect) {
         rec.correct += 1;
         state.wrongIds = state.wrongIds.filter((id) => id !== qId);
+        if (qId && state.wrongBank[qId]) delete state.wrongBank[qId];
         if (earned > 0) this.awardCandies(state, earned, true);
       } else if (qId && !state.wrongIds.includes(qId)) {
         state.wrongIds.push(qId);
+        if (snapshot && String(qId).startsWith("dyn_")) {
+          state.wrongBank[qId] = snapshot;
+          const keys = Object.keys(state.wrongBank);
+          if (keys.length > 20) delete state.wrongBank[keys[0]];
+        }
       }
       this.save(state);
     }
@@ -289,8 +299,9 @@
     return ["Lv.1 幼年期", "Lv.2 成长期", "Lv.3 究极形态"][stage] || "Lv.1 幼年期";
   }
 
-  function findQuestionById(id) {
-    for (const mode of ["math_fight", "drag_puzzle", "ice_match", "poem_chain"]) {
+  function findQuestionById(id, wrongBank = null) {
+    if (wrongBank && wrongBank[id]) return wrongBank[id];
+    for (const mode of ["drag_puzzle", "ice_match", "cn_quiz", "poem_chain"]) {
       const found = (DATA.QUESTION_BANK[mode] || []).find((q) => q.id === id);
       if (found) return { mode, q: found };
     }
@@ -822,13 +833,21 @@
           monsterKey: task.monster,
           monsterName: task.bossName,
           term: task.term,
+          mathTopic: task.mathTopic,
           reward: task.isMajorBoss ? 14 : 8,
           day: plan.day,
           taskId: task.id
         });
         return;
       }
-      const items = this.pickQuestionsForMode(task.mode, task.term, task.count || 3, task.preferredId);
+      let items = [];
+      if (task.mode === "dynamic") {
+        items = MATH_ENGINE.generate(task.mathTopic || "add_sub_10", task.count || 4);
+      } else if (task.mode === "cn_quiz") {
+        items = this.pickCnQuiz(task.cnTarget || "all", task.term, task.count || 4);
+      } else {
+        items = this.pickQuestionsForMode(task.mode, task.term, task.count || 3, task.cnTarget || task.preferredId);
+      }
       const mon = DATA.MONSTERS[task.monster] || DATA.MONSTERS.slime_green;
       this.launchQuizSession({
         type: "daily_task",
@@ -1142,7 +1161,7 @@
       }, 680);
     },
 
-    /* ==================== 技能打怪闯关引擎（4 大题型 + 实时 Canvas 战斗） ==================== */
+    /* ==================== 技能打怪闯关引擎（动态数学 + 语文全单元 + 实时 Canvas 战斗） ==================== */
     pickQuestionsForMode(mode, termFilter, count = 3, preferredId = null) {
       const pool = DATA.QUESTION_BANK[mode] || [];
       let list = termFilter === "all" ? [...pool] : pool.filter((q) => q.term === termFilter);
@@ -1159,21 +1178,43 @@
       return picked.map((q) => ({ mode, q }));
     },
 
+    pickCnQuiz(tag = "all", termFilter = "all", count = 4) {
+      const pool = DATA.QUESTION_BANK.cn_quiz || [];
+      let list = tag && tag !== "all" ? pool.filter((q) => q.tag === tag) : pool;
+      if (list.length < count) {
+        const rest = (termFilter === "all" ? pool : pool.filter((q) => q.term === termFilter))
+          .filter((q) => !list.some((x) => x.id === q.id));
+        list = [...list, ...shuffle(rest)];
+      }
+      return shuffle(list).slice(0, count).map((q) => ({ mode: "cn_quiz", q }));
+    },
+
     startBossBattle(opts) {
       const chosen = [];
       const usedIds = new Set();
+      // 1. 优先把孩子错题本里的题目（含动态生成的错题）拿出来复仇！
       for (const wid of shuffle(this.state.wrongIds)) {
-        const found = findQuestionById(wid);
+        const found = findQuestionById(wid, this.state.wrongBank);
         if (found && chosen.length < 4) {
           chosen.push(found);
           usedIds.add(wid);
         }
       }
-      const fallbackModes = ["math_fight", "drag_puzzle", "poem_chain", "ice_match"];
+      // 2. 其余槽位由动态数学引擎 + 语文专项 + 古诗随机补齐，每次都不重样！
+      if (chosen.length < 4) {
+        const mathTopic = opts.mathTopic || (opts.term === "g1s2" ? "g1s2_mix" : opts.term === "g1s1" ? "g1s1_mix" : "all_mix");
+        const dynNeeded = Math.max(1, Math.min(2, 4 - chosen.length));
+        MATH_ENGINE.generate(mathTopic, dynNeeded).forEach((item) => {
+          if (chosen.length < 4) { chosen.push(item); usedIds.add(item.q.id); }
+        });
+      }
+      const fallbackModes = ["cn_quiz", "poem_chain", "ice_match", "drag_puzzle"];
       let guard = 0;
-      while (chosen.length < 4 && guard < 24) {
+      while (chosen.length < 4 && guard < 20) {
         const m = fallbackModes[guard % fallbackModes.length];
-        const cands = this.pickQuestionsForMode(m, opts.term || "all", 4);
+        const cands = m === "cn_quiz"
+          ? this.pickCnQuiz("all", opts.term || "all", 4)
+          : this.pickQuestionsForMode(m, opts.term || "all", 4);
         const fresh = cands.find((c) => !usedIds.has(c.q.id));
         if (fresh) { chosen.push(fresh); usedIds.add(fresh.q.id); }
         guard += 1;
@@ -1259,6 +1300,7 @@
       this.dom.btnQuizNext.classList.add("hidden");
 
       if (mode === "math_fight") this.renderMathFight(q);
+      else if (mode === "cn_quiz") this.renderCnQuiz(q);
       else if (mode === "drag_puzzle") this.renderDragPuzzle(q);
       else if (mode === "ice_match") this.renderIceMatch(q);
       else if (mode === "poem_chain") this.renderPoemChain(q);
@@ -1267,21 +1309,32 @@
     },
 
     renderMathFight(q) {
-      let dotsHtml = "";
-      if (q.visual) {
+      let visualHtml = "";
+      if (q.placeVisual) {
+        const rods = Array.from({ length: q.placeVisual.tens }, () => `<span class="pv-rod"></span>`).join("");
+        const cubes = Array.from({ length: q.placeVisual.ones }, () => `<span class="pv-cube"></span>`).join("");
+        visualHtml = `
+          <div class="place-visual-strip">
+            <div class="pv-group"><div class="pv-rods">${rods}</div><span>${q.placeVisual.tens} 个十</span></div>
+            <div class="pv-group"><div class="pv-cubes">${cubes}</div><span>${q.placeVisual.ones} 个一</span></div>
+          </div>
+        `;
+      } else if (q.visual) {
         const make = (n, sym) => `<div class="dot-group">${Array.from({ length: n }, () => `<span>${sym}</span>`).join("")}</div>`;
         if (q.visual.op === "+") {
-          dotsHtml = `<div class="math-visual-dots">${make(q.visual.a, "🔵")}<span>+</span>${make(q.visual.b, "🟠")}</div>`;
+          const rightPart = q.visual.hideB ? `<div class="dot-group"><span>❓</span></div>` : make(q.visual.b, "🟠");
+          visualHtml = `<div class="math-visual-dots">${make(q.visual.a, "🔵")}<span>+</span>${rightPart}</div>`;
         } else {
-          dotsHtml = `<div class="math-visual-dots"><div class="dot-group">${Array.from({ length: q.visual.a - q.visual.b }, () => "<span>🔵</span>").join("")}${Array.from({ length: q.visual.b }, () => `<span style="opacity:0.3;text-decoration:line-through;">🔵</span>`).join("")}</div></div>`;
+          visualHtml = `<div class="math-visual-dots"><div class="dot-group">${Array.from({ length: q.visual.a - q.visual.b }, () => "<span>🔵</span>").join("")}${Array.from({ length: q.visual.b }, () => `<span style="opacity:0.3;text-decoration:line-through;">🔵</span>`).join("")}</div></div>`;
         }
       }
-      this.dom.quizStage.innerHTML = `<div class="fight-equation">${q.expr}</div>${dotsHtml}`;
+      this.dom.quizStage.innerHTML = `<div class="fight-equation">${q.expr}</div>${visualHtml}`;
       this.dom.quizChoices.className = "quiz-choices single-col";
       this.dom.quizChoices.innerHTML = `<div class="snowball-arena" id="snowball-arena"></div>`;
       const arena = document.getElementById("snowball-arena");
 
-      shuffle(q.choices).forEach((val) => {
+      const list = q.choices.length === 3 && q.choices.includes(">") ? q.choices : shuffle(q.choices);
+      list.forEach((val) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "choice-snowball";
@@ -1296,6 +1349,31 @@
           }
         });
         arena.appendChild(btn);
+      });
+    },
+
+    renderCnQuiz(q) {
+      this.dom.quizStage.innerHTML = `
+        <span class="cn-quiz-badge">📖 ${q.badge || "语文专项"}</span>
+        <div class="fight-equation">${q.expr}</div>
+      `;
+      this.dom.quizChoices.className = "quiz-choices";
+      this.dom.quizChoices.innerHTML = "";
+      shuffle(q.choices).forEach((val) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "choice-snowball";
+        btn.textContent = String(val);
+        btn.addEventListener("click", () => {
+          if (this.session.solvedCurrent) return;
+          if (val === q.answer) {
+            btn.classList.add("is-correct");
+            this.handleQuestionCorrect(q);
+          } else {
+            this.handleQuestionWrong(q, btn, "差一点点，点一下「小提示」再试试！");
+          }
+        });
+        this.dom.quizChoices.appendChild(btn);
       });
     },
 
@@ -1333,12 +1411,14 @@
     },
 
     renderIceMatch(q) {
-      const leftList = shuffle(q.pairs.map((p, i) => ({ idx: i, text: p.left })));
-      const rightList = shuffle(q.pairs.map((p, i) => ({ idx: i, text: p.right })));
+      // 从大词池中每次随机抽取 4 组不重复配对，21天刷不腻！
+      const roundPairs = shuffle(q.pairs).slice(0, Math.min(4, q.pairs.length));
+      const leftList = shuffle(roundPairs.map((p, i) => ({ idx: i, text: p.left })));
+      const rightList = shuffle(roundPairs.map((p, i) => ({ idx: i, text: p.right })));
       let selL = null;
       let matched = 0;
 
-      this.dom.quizStage.innerHTML = `<div style="font-size:0.82rem;font-weight:800;color:#1971c2;">先点左边，再点右边对应项（已配对 <strong id="im-cnt">0</strong> / ${q.pairs.length}）</div>`;
+      this.dom.quizStage.innerHTML = `<div style="font-size:0.82rem;font-weight:800;color:#1971c2;">先点左边，再点右边对应项（已配对 <strong id="im-cnt">0</strong> / ${roundPairs.length}）</div>`;
       this.dom.quizChoices.className = "quiz-choices single-col";
       this.dom.quizChoices.innerHTML = `
         <div class="match-grid">
@@ -1383,7 +1463,7 @@
             matched += 1;
             const c = document.getElementById("im-cnt");
             if (c) c.textContent = String(matched);
-            if (matched >= q.pairs.length) this.handleQuestionCorrect(q);
+            if (matched >= roundPairs.length) this.handleQuestionCorrect(q);
           } else {
             this.handleQuestionWrong(q, btn, "这一对不匹配哦，换一个再试试！");
             selL.classList.remove("selected");
@@ -1440,7 +1520,8 @@
       this.session.combo = 0;
       this.dom.comboPill.classList.add("hidden");
       SoundFX.wrong();
-      StorageManager.recordAnswer(this.state, q.id, false);
+      const curItem = this.session.items[this.session.index];
+      StorageManager.recordAnswer(this.state, q.id, false, 0, curItem ? { mode: curItem.mode, q: curItem.q } : null);
       PET_GFX.BattleArena.triggerMiss();
       if (btn) {
         btn.classList.remove("is-wrong");
