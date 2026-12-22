@@ -3,301 +3,545 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>点亮小雪人 · 一年级寒假快乐闯关</title>
-  <meta name="description" content="一年级寒假15分钟点亮小雪人养成学习游戏，涵盖冀教版数学与统编版语文上学期复习与下学期预习。" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="点亮小雪人" />
+  <title>点亮小雪人 2.0 · 冰雪王国寒假大冒险</title>
+  <meta name="description" content="一年级寒假45分钟趣味学习养成游戏：21天探险地图、错题打雪怪BOSS、4大触屏微游戏、VisualLearning动画图解小课堂、冰雪小镇装扮与魔法雪灵进化。" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%E2%9B%84%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <!-- 背景飘雪画布（轻量化纯视觉装饰） -->
   <div class="snowfall-layer" id="snowfall-layer" aria-hidden="true"></div>
 
-  <!-- 单页应用主容器（手机满屏，桌面端居中卡片呈现） -->
   <div class="app-shell" id="app-shell">
-
-    <!-- ==================== 顶部统计栏 ==================== -->
+    <!-- ==================== 顶部统计栏（固定精简） ==================== -->
     <header class="top-stats-bar" aria-label="学习统计栏">
       <div class="stats-row">
-        <div class="stat-pill stat-snow" id="stat-snowflakes" title="今日雪花 / 累计雪花">
-          <span class="stat-icon" aria-hidden="true">❄️</span>
+        <div class="stat-pill stat-snow" id="stat-snowflakes" title="雪花币余额">
+          <span class="stat-icon">❄️</span>
           <div class="stat-text">
-            <span class="stat-label">今日雪花</span>
-            <strong class="stat-value"><span id="today-snowflakes">0</span><small> (共<span id="total-snowflakes">0</span>)</small></strong>
+            <span class="stat-label">雪花币</span>
+            <strong class="stat-value"><span id="snow-coins">0</span><small> +<span id="today-snowflakes">0</span></small></strong>
           </div>
         </div>
 
         <div class="stat-pill stat-streak" id="stat-streak" title="连续打卡天数">
-          <span class="stat-icon" aria-hidden="true">📅</span>
+          <span class="stat-icon">🔥</span>
           <div class="stat-text">
             <span class="stat-label">连续打卡</span>
             <strong class="stat-value"><span id="streak-days">0</span><small> 天</small></strong>
           </div>
         </div>
 
-        <div class="stat-pill stat-timer" id="stat-timer" title="每日15分钟学习计时">
-          <span class="stat-icon" aria-hidden="true">⏱️</span>
+        <div class="stat-pill stat-timer" id="stat-timer" title="每日45分钟学习目标">
+          <span class="stat-icon">⏱️</span>
           <div class="stat-text">
-            <span class="stat-label">今日/15分</span>
+            <span class="stat-label">今日/45分</span>
             <strong class="stat-value"><span id="study-timer-text">00:00</span></strong>
           </div>
         </div>
       </div>
 
       <div class="top-toolbar">
-        <div class="daily-goal-bar" aria-label="15分钟目标进度">
+        <div class="daily-goal-bar" aria-label="45分钟目标与15分钟护眼分段">
           <div class="daily-goal-track">
             <div class="daily-goal-fill" id="daily-goal-fill" style="width: 0%"></div>
+            <span class="goal-tick tick-15" title="15分钟护眼节点"></span>
+            <span class="goal-tick tick-30" title="30分钟护眼节点"></span>
           </div>
-          <span class="daily-goal-hint" id="daily-goal-hint">每天15分钟，点亮可爱小雪人</span>
+          <span class="daily-goal-hint" id="daily-goal-hint">每日45分钟（每15分钟护眼提醒）</span>
         </div>
 
         <div class="toolbar-actions">
+          <button type="button" class="icon-btn" id="btn-voice-toggle" aria-label="开关语音读题" title="开关自动语音读题">🗣️</button>
           <button type="button" class="icon-btn" id="btn-sound-toggle" aria-label="开关音效" title="开关音效">🔊</button>
-          <button type="button" class="icon-btn" id="btn-parent-modal" aria-label="学习记录与设置" title="学习记录与家长中心">📊</button>
+          <button type="button" class="icon-btn" id="btn-parent-modal" aria-label="家长中心" title="成长记录与错题本">📊</button>
         </div>
       </div>
     </header>
 
-    <!-- ==================== 主内容区 ==================== -->
-    <main class="main-content">
+    <!-- ==================== 主内容多标签视图 ==================== -->
+    <main class="main-views">
 
-      <!-- 1. 小雪人养成区域 -->
-      <section class="snowman-stage" id="snowman-stage" aria-label="小雪人展示区">
-        <div class="stage-header">
-          <div class="stage-title-group">
-            <h1 class="app-title">点亮小雪人</h1>
-            <span class="snowman-badge" id="snowman-badge">第 1 个小雪人</span>
+      <!-- ==================== TAB 1: 🗺️ 21天冒险地图 + 4大微游戏 ==================== -->
+      <section class="tab-panel active" id="panel-adventure" aria-label="21天冰雪大冒险">
+        <!-- 顶部今日主线冲关横幅 -->
+        <div class="hero-adventure-card">
+          <div class="hero-top">
+            <div>
+              <span class="hero-kicker" id="hero-zone-label">第 1 周 · 冰晶森林</span>
+              <h1 class="app-title" id="hero-level-title">第 1 关：森林雪仗热身</h1>
+            </div>
+            <button type="button" class="boss-pill-btn" id="btn-wrong-boss" title="用错题挑战雪怪BOSS">
+              👹 错题打雪怪 (<span id="wrong-count-badge">0</span>)
+            </button>
           </div>
-          <div class="lit-progress-chip" id="lit-progress-chip">
-            已点亮 <strong id="lit-count">0</strong> / <span id="lit-total">8</span>
+          <p class="hero-sub" id="hero-level-sub">每天 45 分钟（3个15分钟小节），闯关赚雪花币、点亮雪人、养大雪灵！</p>
+          <div class="hero-actions">
+            <button type="button" class="primary-cta-btn" id="btn-play-current-day">
+              <span>🚀 开始当前关卡</span>
+              <small id="hero-cta-reward">通关奖励：+5 ❄️ 雪花币 &amp; 点亮雪人部位</small>
+            </button>
           </div>
         </div>
 
-        <!-- 小雪人互动气泡 -->
-        <div class="snowman-bubble" id="snowman-bubble" role="status" aria-live="polite">
-          答对题目，帮我点亮全身吧！
+        <!-- 4 种触屏微游戏自由练习快捷栏 -->
+        <div class="section-block">
+          <div class="section-header">
+            <h2 class="section-title">🎮 4大触屏微游戏</h2>
+            <div class="term-filter" role="tablist" aria-label="学期筛选">
+              <button type="button" class="term-tab active" data-term="all" role="tab" aria-selected="true">全部</button>
+              <button type="button" class="term-tab" data-term="g1s1" role="tab" aria-selected="false">上册</button>
+              <button type="button" class="term-tab" data-term="g1s2" role="tab" aria-selected="false">下册</button>
+            </div>
+          </div>
+
+          <div class="minigame-grid">
+            <button type="button" class="mg-card mg-fight" id="mg-math_fight" data-mode="math_fight">
+              <span class="mg-emoji">⛄</span>
+              <strong class="mg-title">算术打雪仗</strong>
+              <span class="mg-sub">冀教数学 · 连击加减法</span>
+            </button>
+            <button type="button" class="mg-card mg-puzzle" id="mg-drag_puzzle" data-mode="drag_puzzle">
+              <span class="mg-emoji">🧩</span>
+              <strong class="mg-title">手指拖拽拼图</strong>
+              <span class="mg-sub">冀教数学 · 规律与图形</span>
+            </button>
+            <button type="button" class="mg-card mg-match" id="mg-ice_match" data-mode="ice_match">
+              <span class="mg-emoji">🧊</span>
+              <strong class="mg-title">冰雪连连看</strong>
+              <span class="mg-sub">统编语文 · 拼音与识字</span>
+            </button>
+            <button type="button" class="mg-card mg-poem" id="mg-poem_chain" data-mode="poem_chain">
+              <span class="mg-emoji">🍡</span>
+              <strong class="mg-title">古诗糖葫芦</strong>
+              <span class="mg-sub">统编语文 · 语音接龙</span>
+            </button>
+          </div>
         </div>
 
-        <!-- 小雪人 SVG 舞台 -->
-        <div class="snowman-canvas-wrap" id="snowman-canvas-wrap">
-          <div class="sparkle-burst" id="sparkle-burst" aria-hidden="true"></div>
-          <svg id="snowman-svg" class="snowman-svg" viewBox="0 0 320 270" role="img" aria-label="可点亮的小雪人">
-            <defs>
-              <linearGradient id="skyGlow" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#D7EEFF" stop-opacity="0.7" />
-                <stop offset="100%" stop-color="#F7FBFF" stop-opacity="0.1" />
-              </linearGradient>
-              <radialGradient id="snowGrad" cx="38%" cy="30%" r="70%">
-                <stop offset="0%" stop-color="#FFFFFF" />
-                <stop offset="75%" stop-color="#EEF6FF" />
-                <stop offset="100%" stop-color="#D7E9FA" />
-              </radialGradient>
-              <radialGradient id="lanternGlow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#FFE066" stop-opacity="0.95" />
-                <stop offset="60%" stop-color="#FFA93A" stop-opacity="0.45" />
-                <stop offset="100%" stop-color="#FFA93A" stop-opacity="0" />
-              </radialGradient>
-              <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
-                <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#5B86B5" flood-opacity="0.18" />
-              </filter>
-            </defs>
-
-            <!-- 远景雪坡与星星 -->
-            <ellipse cx="160" cy="248" rx="145" ry="30" fill="#FFFFFF" />
-            <ellipse cx="160" cy="242" rx="95" ry="12" fill="#DCEBFB" opacity="0.7" />
-            <g class="bg-stars" opacity="0.75">
-              <circle cx="48" cy="46" r="2.5" fill="#FFD166" />
-              <circle cx="272" cy="54" r="3" fill="#FFD166" />
-              <circle cx="255" cy="96" r="2" fill="#90CAF9" />
-              <circle cx="64" cy="94" r="2" fill="#90CAF9" />
-            </g>
-
-            <!-- 部位 1: 大肚子 body -->
-            <g class="snowman-part" id="part-body" data-part="body" tabindex="0" role="button" aria-label="雪白大肚子">
-              <circle cx="160" cy="186" r="56" class="part-fill-snow" filter="url(#softShadow)" />
-              <ellipse cx="144" cy="166" rx="14" ry="8" fill="#FFFFFF" opacity="0.65" class="part-detail" />
-            </g>
-
-            <!-- 部位 6: 快乐树枝手 arms -->
-            <g class="snowman-part" id="part-arms" data-part="arms" tabindex="0" role="button" aria-label="快乐树枝手">
-              <!-- 左手 -->
-              <path d="M108 172 L64 148 M78 156 L68 136 M84 159 L62 162" class="arm-stroke" stroke-linecap="round" stroke-linejoin="round" />
-              <!-- 右手 -->
-              <path d="M212 172 L254 146 M240 155 L248 134 M236 158 L258 158" class="arm-stroke" stroke-linecap="round" stroke-linejoin="round" />
-              <!-- 小手套装饰 -->
-              <circle cx="62" cy="146" r="8" class="mitten-fill" />
-              <circle cx="256" cy="145" r="8" class="mitten-fill" />
-            </g>
-
-            <!-- 部位 2: 微笑小脑袋 head -->
-            <g class="snowman-part" id="part-head" data-part="head" tabindex="0" role="button" aria-label="微笑小脑袋">
-              <circle cx="160" cy="108" r="39" class="part-fill-snow" filter="url(#softShadow)" />
-              <!-- 眼睛 -->
-              <circle cx="146" cy="101" r="4.5" class="face-eye" />
-              <circle cx="174" cy="101" r="4.5" class="face-eye" />
-              <circle cx="147.5" cy="99.5" r="1.5" fill="#FFFFFF" class="part-detail" />
-              <circle cx="175.5" cy="99.5" r="1.5" fill="#FFFFFF" class="part-detail" />
-              <!-- 腮红 -->
-              <ellipse cx="136" cy="112" rx="6.5" ry="4" class="face-blush" />
-              <ellipse cx="184" cy="112" rx="6.5" ry="4" class="face-blush" />
-              <!-- 微笑 -->
-              <path d="M148 120 Q160 130 172 120" fill="none" class="face-smile" stroke-width="3.2" stroke-linecap="round" />
-            </g>
-
-            <!-- 部位 3: 胡萝卜鼻子 nose -->
-            <g class="snowman-part" id="part-nose" data-part="nose" tabindex="0" role="button" aria-label="胡萝卜鼻子">
-              <path d="M160 107 L194 114 L160 119 Z" class="nose-fill" stroke-linejoin="round" />
-              <path d="M168 110 L168 116 M176 112 L176 115" stroke="#D95B1C" stroke-width="1.5" stroke-linecap="round" class="part-detail" />
-            </g>
-
-            <!-- 部位 5: 彩色条纹围巾 scarf -->
-            <g class="snowman-part" id="part-scarf" data-part="scarf" tabindex="0" role="button" aria-label="彩色条纹围巾">
-              <rect x="122" y="136" width="76" height="17" rx="8.5" class="scarf-main" />
-              <path d="M174 148 L188 186 Q180 192 169 186 L160 150 Z" class="scarf-tail" />
-              <line x1="138" y1="137" x2="138" y2="152" class="scarf-stripe" />
-              <line x1="156" y1="137" x2="156" y2="152" class="scarf-stripe" />
-              <line x1="174" y1="137" x2="174" y2="152" class="scarf-stripe" />
-            </g>
-
-            <!-- 部位 7: 宝石小纽扣 buttons -->
-            <g class="snowman-part" id="part-buttons" data-part="buttons" tabindex="0" role="button" aria-label="宝石小纽扣">
-              <circle cx="160" cy="172" r="6.5" class="btn-gem-1" />
-              <circle cx="160" cy="192" r="6.5" class="btn-gem-2" />
-              <circle cx="160" cy="212" r="6.5" class="btn-gem-3" />
-              <circle cx="158" cy="170" r="1.8" fill="#FFFFFF" class="part-detail" />
-              <circle cx="158" cy="190" r="1.8" fill="#FFFFFF" class="part-detail" />
-              <circle cx="158" cy="210" r="1.8" fill="#FFFFFF" class="part-detail" />
-            </g>
-
-            <!-- 部位 4: 暖暖红绒帽 hat -->
-            <g class="snowman-part" id="part-hat" data-part="hat" tabindex="0" role="button" aria-label="暖暖红绒帽">
-              <path d="M126 78 C128 42, 192 42, 194 78 Z" class="hat-body" />
-              <rect x="120" y="72" width="80" height="14" rx="7" class="hat-brim" />
-              <circle cx="160" cy="40" r="10" class="hat-pom" />
-            </g>
-
-            <!-- 部位 8: 许愿小灯笼 lantern -->
-            <g class="snowman-part" id="part-lantern" data-part="lantern" tabindex="0" role="button" aria-label="许愿小灯笼">
-              <circle cx="256" cy="186" r="34" fill="url(#lanternGlow)" class="lantern-aura" />
-              <line x1="256" y1="152" x2="256" y2="168" class="lantern-rope" stroke-width="2.5" />
-              <rect x="242" y="168" width="28" height="32" rx="10" class="lantern-body" />
-              <rect x="246" y="165" width="20" height="5" rx="2" class="lantern-cap" />
-              <rect x="246" y="199" width="20" height="5" rx="2" class="lantern-cap" />
-              <line x1="256" y1="204" x2="256" y2="216" stroke="#FF7A3D" stroke-width="2.5" stroke-linecap="round" class="part-detail" />
-              <circle cx="256" cy="184" r="6" fill="#FFF7CC" class="part-detail" />
-            </g>
-          </svg>
-        </div>
-
-        <!-- 8个部位状态指示点 -->
-        <div class="parts-strip" id="parts-strip" aria-label="雪人部位点亮进度"></div>
-
-        <!-- 一键开始每日闯关主按钮 -->
-        <div class="stage-cta-row">
-          <button type="button" class="primary-cta-btn" id="btn-quick-start">
-            <span>✨ 开始今日闯关</span>
-            <small id="quick-start-sub">答对1题，点亮下一个雪人部位</small>
-          </button>
-          <button type="button" class="secondary-cta-btn hidden" id="btn-new-snowman">
-            ☃️ 堆下一个新雪人
-          </button>
+        <!-- 21 天寒假冰雪探险地图 -->
+        <div class="section-block">
+          <div class="section-header">
+            <h2 class="section-title">🗺️ 21天寒假探险地图</h2>
+            <span class="map-progress-chip">已通关 <strong id="map-cleared-count">0</strong> / 21</span>
+          </div>
+          <div class="adventure-map-list" id="adventure-map-list"></div>
         </div>
       </section>
 
-      <!-- 2. 每日任务栏 -->
-      <section class="daily-tasks-section" aria-label="每日学习任务栏">
-        <div class="section-header">
-          <h2 class="section-title">今日任务栏</h2>
-          <div class="term-filter" role="tablist" aria-label="学期切换">
-            <button type="button" class="term-tab active" data-term="all" role="tab" aria-selected="true">全部</button>
-            <button type="button" class="term-tab" data-term="g1s1" role="tab" aria-selected="false">上册复习</button>
-            <button type="button" class="term-tab" data-term="g1s2" role="tab" aria-selected="false">下册预习</button>
+      <!-- ==================== TAB 2: 🎬 VisualLearning 动画图解小课堂 ==================== -->
+      <section class="tab-panel" id="panel-visual" aria-label="VisualLearning 图解小课堂">
+        <div class="vl-header-card">
+          <div class="vl-header-top">
+            <div>
+              <span class="hero-kicker">VisualLearning.Skill 可视化教学</span>
+              <h2 class="section-title big">🎬 动画图解小课堂</h2>
+            </div>
+            <span class="lit-progress-chip">已学 <strong id="vl-done-count">0</strong> / 3</span>
+          </div>
+          <p class="vl-intro">边看分步动画、边听语音讲解、边动手调滑块！点击图里的任何元素都会弹出小解释。</p>
+          <div class="vl-lesson-tabs" id="vl-lesson-tabs" role="tablist"></div>
+        </div>
+
+        <!-- VisualLearning 演播与探索主舞台 -->
+        <div class="vl-player-card" id="vl-player-card">
+          <div class="vl-player-head">
+            <div>
+              <span class="quiz-badge" id="vl-lesson-tag">冀教版数学</span>
+              <h3 class="vl-lesson-name" id="vl-lesson-name">凑十法动画图解</h3>
+            </div>
+            <button type="button" class="speak-pill-btn" id="btn-vl-speak">🔊 朗读这一步</button>
+          </div>
+
+          <!-- 交互探索参数区（预设题切换 / 温度滑块） -->
+          <div class="vl-explorer-controls" id="vl-explorer-controls"></div>
+
+          <!-- 可点击的 2D 扁平可视化 SVG 舞台 -->
+          <div class="vl-stage-wrap">
+            <div class="vl-stage" id="vl-stage"></div>
+            <div class="vl-tooltip hidden" id="vl-tooltip" role="status"></div>
+          </div>
+
+          <!-- 字幕讲解框 -->
+          <div class="vl-caption-box" id="vl-caption-box" role="status" aria-live="polite"></div>
+
+          <!-- 章节按钮 + 进度条 + 播放/暂停/倍速控制器 -->
+          <div class="vl-chapters-row" id="vl-chapters-row"></div>
+
+          <div class="vl-transport-bar">
+            <button type="button" class="vl-ctrl-btn" id="btn-vl-prev" aria-label="上一步">⏮</button>
+            <button type="button" class="vl-ctrl-btn play" id="btn-vl-play" aria-label="播放或暂停">▶ 播放动画</button>
+            <button type="button" class="vl-ctrl-btn" id="btn-vl-next" aria-label="下一步">⏭</button>
+            <button type="button" class="vl-speed-btn" id="btn-vl-speed" title="切换播放速度">1.0x</button>
+          </div>
+
+          <div class="vl-scrubber-wrap">
+            <input type="range" id="vl-scrubber" min="0" max="3" step="1" value="0" aria-label="动画章节进度" />
+          </div>
+
+          <!-- 学完领雪花奖励 -->
+          <button type="button" class="secondary-cta-btn" id="btn-vl-claim">
+            ✨ 我看懂啦！领取 +8 ❄️ 雪花币 &amp; +15 雪灵经验
+          </button>
+
+          <!-- VisualLearning.Skill 核心规范：来源与简化说明 -->
+          <details class="vl-sources-box">
+            <summary>📚 知识来源与图解简化说明</summary>
+            <p id="vl-simplification-text"></p>
+            <p id="vl-source-text"></p>
+          </details>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: ⛄ 冰雪小镇 & 雪人换装 & 扭蛋机 ==================== -->
+      <section class="tab-panel" id="panel-town" aria-label="冰雪小镇与雪人换装">
+        <div class="snowman-stage" id="snowman-stage">
+          <div class="stage-header">
+            <div class="stage-title-group">
+              <h2 class="section-title big">我的冰雪小镇</h2>
+              <span class="snowman-badge" id="snowman-badge">第 1 个小雪人</span>
+            </div>
+            <div class="lit-progress-chip">点亮 <strong id="lit-count">0</strong> / 8</div>
+          </div>
+
+          <div class="snowman-bubble" id="snowman-bubble" role="status" aria-live="polite">
+            闯关赚雪花币，帮我点亮身体、换新帽子、建滑梯吧！
+          </div>
+
+          <!-- 升级版冰雪小镇 + 换装小雪人全景 SVG -->
+          <div class="snowman-canvas-wrap" id="snowman-canvas-wrap">
+            <div class="sparkle-burst" id="sparkle-burst" aria-hidden="true"></div>
+            <svg id="snowman-svg" class="snowman-svg town-svg" viewBox="0 0 340 270" role="img" aria-label="可点亮与换装的冰雪小镇小雪人">
+              <defs>
+                <linearGradient id="auroraGrad" x1="0" y1="0" x2="1" y2="0.4">
+                  <stop offset="0%" stop-color="#43e97b" stop-opacity="0.55" />
+                  <stop offset="50%" stop-color="#38f9d7" stop-opacity="0.5" />
+                  <stop offset="100%" stop-color="#7f7fd5" stop-opacity="0.55" />
+                </linearGradient>
+                <radialGradient id="snowGrad" cx="38%" cy="30%" r="70%">
+                  <stop offset="0%" stop-color="#FFFFFF" />
+                  <stop offset="75%" stop-color="#EEF6FF" />
+                  <stop offset="100%" stop-color="#D7E9FA" />
+                </radialGradient>
+                <radialGradient id="lanternGlow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#FFE066" stop-opacity="0.95" />
+                  <stop offset="60%" stop-color="#FFA93A" stop-opacity="0.45" />
+                  <stop offset="100%" stop-color="#FFA93A" stop-opacity="0" />
+                </radialGradient>
+                <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#5B86B5" flood-opacity="0.18" />
+                </filter>
+              </defs>
+
+              <!-- 可解锁小镇建筑 6：梦幻极光夜 -->
+              <g id="town-layer-town_aurora" class="town-prop hidden">
+                <rect x="0" y="0" width="340" height="270" rx="20" fill="#182c4d" opacity="0.9" />
+                <path d="M-10,75 Q90,20 175,68 T350,45 L350,115 Q240,75 160,110 T-10,120 Z" fill="url(#auroraGrad)" class="aurora-wave" />
+                <circle cx="42" cy="30" r="2" fill="#fff7cc" />
+                <circle cx="110" cy="22" r="2.5" fill="#fff7cc" />
+                <circle cx="235" cy="28" r="2" fill="#fff7cc" />
+                <circle cx="298" cy="40" r="2.5" fill="#fff7cc" />
+              </g>
+
+              <!-- 雪坡背景 -->
+              <ellipse cx="170" cy="252" rx="165" ry="34" fill="#FFFFFF" />
+              <ellipse cx="170" cy="244" rx="102" ry="12" fill="#DCEBFB" opacity="0.7" />
+
+              <!-- 可解锁小镇建筑 5：热可可小屋（左后方） -->
+              <g id="town-layer-town_cabin" class="town-prop hidden">
+                <rect x="14" y="160" width="66" height="54" rx="4" fill="#c98450" stroke="#995b2e" stroke-width="2" />
+                <polygon points="8,162 47,126 86,162" fill="#e84855" stroke="#b52e3a" stroke-width="2" />
+                <rect x="60" y="130" width="11" height="22" fill="#8c5a3c" />
+                <circle cx="66" cy="120" r="5" fill="#ffffff" opacity="0.75" />
+                <circle cx="72" cy="110" r="7" fill="#ffffff" opacity="0.55" />
+                <rect x="24" y="176" width="18" height="18" rx="3" fill="#ffe680" stroke="#995b2e" stroke-width="2" />
+                <rect x="50" y="182" width="18" height="32" rx="3" fill="#8c4e27" />
+              </g>
+
+              <!-- 可解锁小镇建筑 2：星光圣诞树（右后方） -->
+              <g id="town-layer-town_tree" class="town-prop hidden">
+                <rect x="282" y="206" width="14" height="20" rx="2" fill="#8c5a3c" />
+                <polygon points="289,124 252,180 326,180" fill="#2a9d6f" stroke="#1e7a55" stroke-width="2" />
+                <polygon points="289,154 246,210 332,210" fill="#248c62" stroke="#1e7a55" stroke-width="2" />
+                <text x="289" y="124" text-anchor="middle" font-size="18">⭐</text>
+                <circle cx="276" cy="168" r="3.5" fill="#ff6b6b" />
+                <circle cx="301" cy="176" r="3.5" fill="#ffd166" />
+                <circle cx="282" cy="196" r="3.5" fill="#4fa8ff" />
+                <circle cx="306" cy="198" r="3.5" fill="#ff9aa2" />
+              </g>
+
+              <!-- 可解锁小镇建筑 4：冰雕小滑梯（右侧前景） -->
+              <g id="town-layer-town_slide" class="town-prop hidden">
+                <path d="M250,185 L270,185 Q292,222 326,232 L322,240 Q282,232 258,196 L250,236" fill="#a8dcff" stroke="#4fa8ff" stroke-width="2.5" stroke-linejoin="round" />
+                <line x1="254" y1="195" x2="254" y2="238" stroke="#4fa8ff" stroke-width="3" />
+              </g>
+
+              <!-- 可解锁小镇伙伴 1：小企鹅（左前景） -->
+              <g id="town-layer-town_penguin" class="town-prop hidden">
+                <ellipse cx="78" cy="222" rx="16" ry="20" fill="#2c3e50" />
+                <ellipse cx="78" cy="225" rx="10" ry="14" fill="#ffffff" />
+                <circle cx="73" cy="212" r="2.2" fill="#ffffff" />
+                <circle cx="83" cy="212" r="2.2" fill="#ffffff" />
+                <circle cx="73.5" cy="212" r="1.2" fill="#111" />
+                <circle cx="83.5" cy="212" r="1.2" fill="#111" />
+                <polygon points="75,216 81,216 78,221" fill="#ff9f1c" />
+                <ellipse cx="71" cy="241" rx="5" ry="2.5" fill="#ff9f1c" />
+                <ellipse cx="85" cy="241" rx="5" ry="2.5" fill="#ff9f1c" />
+              </g>
+
+              <!-- 可解锁小镇伙伴 3：雪地小狐狸（右前景） -->
+              <g id="town-layer-town_fox" class="town-prop hidden">
+                <ellipse cx="268" cy="228" rx="15" ry="13" fill="#ff7a3d" />
+                <polygon points="256,216 260,202 268,214" fill="#ff7a3d" />
+                <polygon points="280,216 276,202 268,214" fill="#ff7a3d" />
+                <circle cx="268" cy="218" r="11" fill="#ff7a3d" />
+                <ellipse cx="268" cy="222" rx="7" ry="5" fill="#fff5eb" />
+                <circle cx="264" cy="216" r="1.8" fill="#1f3349" />
+                <circle cx="272" cy="216" r="1.8" fill="#1f3349" />
+                <circle cx="268" cy="221" r="2" fill="#1f3349" />
+                <ellipse cx="285" cy="233" rx="10" ry="5" fill="#ff9955" />
+                <circle cx="293" cy="232" r="4" fill="#ffffff" />
+              </g>
+
+              <!-- ================= 中央小雪人（8部位点亮 + 自由换装） ================= -->
+              <g transform="translate(10, 0)">
+                <!-- 披风装扮（穿在背后） -->
+                <g id="outfit-wear_cape" class="outfit-layer hidden">
+                  <path d="M124,144 L96,232 Q160,248 224,232 L196,144 Z" fill="#e84855" stroke="#b82c38" stroke-width="2" />
+                </g>
+
+                <g class="snowman-part" id="part-body" data-part="body" tabindex="0" role="button" aria-label="雪白大肚子">
+                  <circle cx="160" cy="186" r="56" class="part-fill-snow" filter="url(#softShadow)" />
+                  <ellipse cx="144" cy="166" rx="14" ry="8" fill="#FFFFFF" opacity="0.65" class="part-detail" />
+                </g>
+
+                <g class="snowman-part" id="part-arms" data-part="arms" tabindex="0" role="button" aria-label="快乐树枝手">
+                  <path d="M108 172 L64 148 M78 156 L68 136 M84 159 L62 162" class="arm-stroke" stroke-linecap="round" />
+                  <path d="M212 172 L254 146 M240 155 L248 134 M236 158 L258 158" class="arm-stroke" stroke-linecap="round" />
+                  <circle cx="62" cy="146" r="8" class="mitten-fill" />
+                  <circle cx="256" cy="145" r="8" class="mitten-fill" />
+                </g>
+
+                <g class="snowman-part" id="part-head" data-part="head" tabindex="0" role="button" aria-label="微笑小脑袋">
+                  <circle cx="160" cy="108" r="39" class="part-fill-snow" filter="url(#softShadow)" />
+                  <circle cx="146" cy="101" r="4.5" class="face-eye" />
+                  <circle cx="174" cy="101" r="4.5" class="face-eye" />
+                  <circle cx="147.5" cy="99.5" r="1.5" fill="#FFFFFF" class="part-detail" />
+                  <circle cx="175.5" cy="99.5" r="1.5" fill="#FFFFFF" class="part-detail" />
+                  <ellipse cx="136" cy="112" rx="6.5" ry="4" class="face-blush" />
+                  <ellipse cx="184" cy="112" rx="6.5" ry="4" class="face-blush" />
+                  <path d="M148 120 Q160 130 172 120" fill="none" class="face-smile" stroke-width="3.2" stroke-linecap="round" />
+                </g>
+
+                <g class="snowman-part" id="part-nose" data-part="nose" tabindex="0" role="button" aria-label="胡萝卜鼻子">
+                  <path d="M160 107 L194 114 L160 119 Z" class="nose-fill" stroke-linejoin="round" />
+                  <path d="M168 110 L168 116 M176 112 L176 115" stroke="#D95B1C" stroke-width="1.5" stroke-linecap="round" class="part-detail" />
+                </g>
+
+                <!-- 围巾 / 蝴蝶结 -->
+                <g class="snowman-part" id="part-scarf" data-part="scarf" tabindex="0" role="button" aria-label="彩色条纹围巾">
+                  <g id="outfit-wear_default">
+                    <rect x="122" y="136" width="76" height="17" rx="8.5" class="scarf-main" />
+                    <path d="M174 148 L188 186 Q180 192 169 186 L160 150 Z" class="scarf-tail" />
+                    <line x1="138" y1="137" x2="138" y2="152" class="scarf-stripe" />
+                    <line x1="156" y1="137" x2="156" y2="152" class="scarf-stripe" />
+                    <line x1="174" y1="137" x2="174" y2="152" class="scarf-stripe" />
+                  </g>
+                  <g id="outfit-wear_bowtie" class="hidden">
+                    <polygon points="160,146 135,134 135,158" fill="#e84855" stroke="#b52e3a" stroke-width="2" />
+                    <polygon points="160,146 185,134 185,158" fill="#e84855" stroke="#b52e3a" stroke-width="2" />
+                    <circle cx="160" cy="146" r="7" fill="#ffb800" stroke="#b52e3a" stroke-width="2" />
+                  </g>
+                </g>
+
+                <g class="snowman-part" id="part-buttons" data-part="buttons" tabindex="0" role="button" aria-label="宝石小纽扣">
+                  <circle cx="160" cy="172" r="6.5" class="btn-gem-1" />
+                  <circle cx="160" cy="192" r="6.5" class="btn-gem-2" />
+                  <circle cx="160" cy="212" r="6.5" class="btn-gem-3" />
+                  <circle cx="158" cy="170" r="1.8" fill="#FFFFFF" class="part-detail" />
+                  <circle cx="158" cy="190" r="1.8" fill="#FFFFFF" class="part-detail" />
+                  <circle cx="158" cy="210" r="1.8" fill="#FFFFFF" class="part-detail" />
+                </g>
+
+                <!-- 头部装扮（可切换：默认红帽 / 兔耳帽 / 宇航盔 / 皇冠） -->
+                <g class="snowman-part" id="part-hat" data-part="hat" tabindex="0" role="button" aria-label="暖暖红绒帽">
+                  <g id="outfit-hat_default">
+                    <path d="M126 78 C128 42, 192 42, 194 78 Z" class="hat-body" />
+                    <rect x="120" y="72" width="80" height="14" rx="7" class="hat-brim" />
+                    <circle cx="160" cy="40" r="10" class="hat-pom" />
+                  </g>
+                  <g id="outfit-hat_bunny" class="hidden">
+                    <ellipse cx="142" cy="44" rx="10" ry="26" transform="rotate(-12 142 44)" fill="#ffffff" stroke="#f09bb2" stroke-width="2.5" />
+                    <ellipse cx="142" cy="46" rx="5" ry="17" transform="rotate(-12 142 46)" fill="#ffb3c6" />
+                    <ellipse cx="178" cy="44" rx="10" ry="26" transform="rotate(12 178 44)" fill="#ffffff" stroke="#f09bb2" stroke-width="2.5" />
+                    <ellipse cx="178" cy="46" rx="5" ry="17" transform="rotate(12 178 46)" fill="#ffb3c6" />
+                    <rect x="122" y="68" width="76" height="15" rx="7.5" fill="#ffd6e0" stroke="#f09bb2" stroke-width="2" />
+                  </g>
+                  <g id="outfit-hat_astro" class="hidden">
+                    <circle cx="160" cy="104" r="46" fill="rgba(162, 217, 255, 0.25)" stroke="#5bb3ff" stroke-width="3.5" />
+                    <path d="M132,76 Q146,66 164,68" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity="0.85" />
+                    <line x1="160" y1="58" x2="160" y2="42" stroke="#5bb3ff" stroke-width="3" />
+                    <circle cx="160" cy="39" r="5" fill="#ffb800" />
+                  </g>
+                  <g id="outfit-hat_crown" class="hidden">
+                    <polygon points="128,78 134,46 148,62 160,38 172,62 186,46 192,78" fill="#ffd166" stroke="#d99a00" stroke-width="2.2" stroke-linejoin="round" />
+                    <circle cx="160" cy="66" r="4.5" fill="#e84855" />
+                    <circle cx="142" cy="68" r="3.5" fill="#348fe2" />
+                    <circle cx="178" cy="68" r="3.5" fill="#2a9d6f" />
+                  </g>
+                </g>
+
+                <g class="snowman-part" id="part-lantern" data-part="lantern" tabindex="0" role="button" aria-label="许愿小灯笼">
+                  <circle cx="256" cy="186" r="34" fill="url(#lanternGlow)" class="lantern-aura" />
+                  <line x1="256" y1="152" x2="256" y2="168" class="lantern-rope" stroke-width="2.5" />
+                  <rect x="242" y="168" width="28" height="32" rx="10" class="lantern-body" />
+                  <rect x="246" y="165" width="20" height="5" rx="2" class="lantern-cap" />
+                  <rect x="246" y="199" width="20" height="5" rx="2" class="lantern-cap" />
+                  <line x1="256" y1="204" x2="256" y2="216" stroke="#FF7A3D" stroke-width="2.5" stroke-linecap="round" class="part-detail" />
+                  <circle cx="256" cy="184" r="6" fill="#FFF7CC" class="part-detail" />
+                </g>
+              </g>
+            </svg>
+          </div>
+
+          <div class="parts-strip" id="parts-strip"></div>
+
+          <div class="town-action-row">
+            <button type="button" class="gacha-btn" id="btn-open-gacha">
+              🎰 冰雪扭蛋盲盒 (<span id="gacha-cost-label">10❄️</span>)
+            </button>
+            <button type="button" class="secondary-cta-btn hidden" id="btn-new-snowman">☃️ 堆新雪人</button>
           </div>
         </div>
 
-        <div class="task-grid" id="task-grid">
-          <button type="button" class="task-card task-math-calc" id="task-math-calc" data-category="math_calc">
-            <div class="task-icon-badge">⛄</div>
-            <div class="task-info">
-              <div class="task-name-row">
-                <span class="task-name">雪球填空 · 算一算</span>
-                <span class="task-tag">冀教版数学</span>
-              </div>
-              <p class="task-desc">10以内加减法复习 &amp; 20以内进退位预习</p>
-              <div class="task-progress-row">
-                <div class="task-mini-bar"><span id="bar-math_calc" style="width: 0%"></span></div>
-                <span class="task-count" id="count-math_calc">今日 0/3</span>
-              </div>
+        <!-- 衣帽间与小镇建筑商店 -->
+        <div class="section-block">
+          <div class="section-header">
+            <h2 class="section-title">🛍️ 衣帽间与小镇建造</h2>
+            <div class="term-filter" role="tablist">
+              <button type="button" class="shop-tab active" data-shop="all">全部</button>
+              <button type="button" class="shop-tab" data-shop="outfit">换装</button>
+              <button type="button" class="shop-tab" data-shop="town">小镇</button>
             </div>
-          </button>
+          </div>
+          <div class="shop-grid" id="shop-grid"></div>
+        </div>
+      </section>
 
-          <button type="button" class="task-card task-math-puzzle" id="task-math-puzzle" data-category="math_puzzle">
-            <div class="task-icon-badge">🧩</div>
-            <div class="task-info">
-              <div class="task-name-row">
-                <span class="task-name">图形拼图 · 找规律</span>
-                <span class="task-tag">冀教版数学</span>
-              </div>
-              <p class="task-desc">探索规律填图 &amp; 平面立体图形拼组</p>
-              <div class="task-progress-row">
-                <div class="task-mini-bar"><span id="bar-math_puzzle" style="width: 0%"></span></div>
-                <span class="task-count" id="count-math_puzzle">今日 0/3</span>
-              </div>
+      <!-- ==================== TAB 4: 🥚 魔法雪灵宠物进化 ==================== -->
+      <section class="tab-panel" id="panel-pet" aria-label="魔法雪灵宠物进化">
+        <div class="pet-sanctuary-card">
+          <div class="stage-header">
+            <div>
+              <span class="hero-kicker" id="pet-stage-badge">阶段 1 · 孵化中</span>
+              <h2 class="section-title big" id="pet-name-heading">神秘冰雪蛋</h2>
             </div>
-          </button>
+            <span class="lit-progress-chip">经验 <strong id="pet-exp-num">0</strong></span>
+          </div>
 
-          <button type="button" class="task-card task-cn-pinyin" id="task-cn-pinyin" data-category="cn_pinyin">
-            <div class="task-icon-badge">🔤</div>
-            <div class="task-info">
-              <div class="task-name-row">
-                <span class="task-name">雪球拼读 · 拼音识字</span>
-                <span class="task-tag">统编版语文</span>
-              </div>
-              <p class="task-desc">声韵拼读、看拼音识字 &amp; 下册偏旁预习</p>
-              <div class="task-progress-row">
-                <div class="task-mini-bar"><span id="bar-cn_pinyin" style="width: 0%"></span></div>
-                <span class="task-count" id="count-cn_pinyin">今日 0/3</span>
-              </div>
-            </div>
-          </button>
+          <div class="snowman-bubble" id="pet-bubble" role="status" aria-live="polite">
+            咚咚咚～我在蛋壳里听到你算题啦！
+          </div>
 
-          <button type="button" class="task-card task-cn-poem" id="task-cn-poem" data-category="cn_poem">
-            <div class="task-icon-badge">📜</div>
-            <div class="task-info">
-              <div class="task-name-row">
-                <span class="task-name">飞雪对诗 · 古诗闯关</span>
-                <span class="task-tag">统编版语文</span>
-              </div>
-              <p class="task-desc">一年级上册必背古诗 &amp; 下册古诗预习</p>
-              <div class="task-progress-row">
-                <div class="task-mini-bar"><span id="bar-cn_poem" style="width: 0%"></span></div>
-                <span class="task-count" id="count-cn_poem">今日 0/3</span>
-              </div>
+          <!-- 宠物可点击互动舞台 -->
+          <div class="pet-stage-wrap" id="pet-stage-wrap" tabindex="0" role="button" aria-label="摸一摸小雪灵">
+            <div class="pet-hearts" id="pet-hearts" aria-hidden="true"></div>
+            <div id="pet-svg-host" class="pet-svg-host"></div>
+          </div>
+
+          <!-- 进化经验条 -->
+          <div class="pet-exp-block">
+            <div class="pet-exp-row">
+              <span id="pet-exp-label">距离下一段进化</span>
+              <strong id="pet-exp-progress-text">0 / 25</strong>
             </div>
-          </button>
+            <div class="daily-goal-track thick">
+              <div class="daily-goal-fill pet-fill" id="pet-exp-fill" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- 喂养 & 语音陪伴按钮 -->
+          <div class="pet-actions-row">
+            <button type="button" class="primary-cta-btn compact" id="btn-feed-pet">
+              ❄️ 喂 3 朵雪花币 (+15 经验)
+            </button>
+            <button type="button" class="speak-pill-btn wide" id="btn-pet-talk">🗣️ 听雪灵夸夸我</button>
+          </div>
+
+          <!-- 选择雪灵属性形态 -->
+          <div class="pet-forms-block">
+            <h3>选择你的雪灵伙伴属性</h3>
+            <div class="pet-forms-grid" id="pet-forms-grid"></div>
+          </div>
+
+          <!-- 4 阶段进化路线图 -->
+          <div class="pet-roadmap-block">
+            <h3>进化图鉴</h3>
+            <div class="pet-roadmap" id="pet-roadmap"></div>
+          </div>
         </div>
       </section>
     </main>
+
+    <!-- ==================== 底部 4 大导航栏 ==================== -->
+    <nav class="bottom-nav" aria-label="主导航栏">
+      <button type="button" class="nav-btn active" data-tab="adventure" id="nav-adventure">
+        <span class="nav-icon">🗺️</span>
+        <span class="nav-label">冒险</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="visual" id="nav-visual">
+        <span class="nav-icon">🎬</span>
+        <span class="nav-label">图解</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="town" id="nav-town">
+        <span class="nav-icon">⛄</span>
+        <span class="nav-label">小镇</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="pet" id="nav-pet">
+        <span class="nav-icon">🥚</span>
+        <span class="nav-label">雪灵</span>
+      </button>
+    </nav>
   </div>
 
-  <!-- ==================== 闯关答题互动浮层 ==================== -->
+  <!-- ==================== 闯关 & BOSS 战互动浮层 ==================== -->
   <div class="modal-backdrop hidden" id="quiz-modal" role="dialog" aria-modal="true" aria-labelledby="quiz-category-title">
     <div class="quiz-sheet">
       <div class="quiz-header">
-        <button type="button" class="quiz-close-btn" id="btn-quiz-close" aria-label="返回小雪人">← 返回</button>
+        <button type="button" class="quiz-close-btn" id="btn-quiz-close">← 返回</button>
         <div class="quiz-meta">
           <span class="quiz-badge" id="quiz-term-badge">上册复习</span>
-          <h2 class="quiz-title" id="quiz-category-title">雪球填空</h2>
+          <h2 class="quiz-title" id="quiz-category-title">算术打雪仗</h2>
         </div>
         <div class="quiz-snow-pill">❄️ <span id="quiz-session-snow">0</span></div>
       </div>
 
-      <!-- 答题过程小进度条 -->
-      <div class="quiz-progress-dots" id="quiz-progress-dots" aria-label="本轮题目进度"></div>
+      <!-- BOSS 血条舞台（仅在打雪怪 BOSS 战显示） -->
+      <div class="boss-arena hidden" id="boss-arena">
+        <div class="boss-avatar-wrap">
+          <span class="boss-avatar" id="boss-avatar">👹</span>
+          <div class="boss-info">
+            <strong id="boss-name-label">冰霜小雪怪</strong>
+            <div class="boss-hearts" id="boss-hearts">❤️❤️❤️❤️</div>
+          </div>
+        </div>
+        <p class="boss-taunt" id="boss-taunt">哼哼！答对题目才能丢雪球赶走我！</p>
+      </div>
 
-      <!-- 动态题目展示区（雪球填空 / 图形拼图） -->
+      <!-- 连击徽章 + 进度条 -->
+      <div class="quiz-status-strip">
+        <div class="quiz-progress-dots" id="quiz-progress-dots"></div>
+        <span class="combo-pill hidden" id="combo-pill">🔥 2 连击!</span>
+      </div>
+
       <div class="quiz-body" id="quiz-body">
-        <p class="quiz-prompt" id="quiz-prompt"></p>
+        <div class="prompt-row">
+          <p class="quiz-prompt" id="quiz-prompt"></p>
+          <button type="button" class="speak-circle-btn" id="btn-quiz-speak" aria-label="朗读题目" title="语音读题">🔊</button>
+        </div>
+
         <div class="quiz-stage" id="quiz-stage"></div>
         <div class="quiz-feedback" id="quiz-feedback" role="status" aria-live="polite"></div>
         <div class="quiz-choices" id="quiz-choices"></div>
@@ -310,50 +554,56 @@
     </div>
   </div>
 
-  <!-- ==================== 点亮雪人部位庆祝弹窗 ==================== -->
-  <div class="modal-backdrop hidden" id="celebration-modal" role="dialog" aria-modal="true" aria-labelledby="celebration-title">
-    <div class="celebration-card">
-      <div class="celebration-rays" aria-hidden="true"></div>
-      <div class="celebration-icon" id="celebration-icon">✨</div>
-      <h3 class="celebration-title" id="celebration-title">太棒了！点亮新部位！</h3>
-      <p class="celebration-desc" id="celebration-desc">你获得了 1 朵雪花，点亮了小雪人的「雪白大肚子」！</p>
+  <!-- ==================== 盲盒扭蛋机弹窗 ==================== -->
+  <div class="modal-backdrop hidden" id="gacha-modal" role="dialog" aria-modal="true" aria-labelledby="gacha-title">
+    <div class="celebration-card gacha-card">
+      <h3 class="celebration-title" id="gacha-title">🎰 冰雪惊喜扭蛋机</h3>
+      <p class="celebration-desc" id="gacha-desc">摇一摇扭蛋，随机获得雪人装扮或小镇伙伴！（重复自动返还 8 ❄️）</p>
+      <div class="gacha-capsule" id="gacha-capsule">🔮</div>
+      <div class="gacha-result hidden" id="gacha-result"></div>
       <div class="celebration-actions">
-        <button type="button" class="primary-cta-btn compact" id="btn-celebration-continue">继续闯关</button>
-        <button type="button" class="ghost-btn" id="btn-celebration-view">看看小雪人</button>
+        <button type="button" class="primary-cta-btn compact" id="btn-pull-gacha">✨ 扭一次！</button>
+        <button type="button" class="ghost-btn" id="btn-close-gacha">回小镇看看</button>
       </div>
     </div>
   </div>
 
-  <!-- ==================== 学习记录与家长中心弹窗 ==================== -->
+  <!-- ==================== 庆祝/通关/护眼提醒弹窗 ==================== -->
+  <div class="modal-backdrop hidden" id="celebration-modal" role="dialog" aria-modal="true" aria-labelledby="celebration-title">
+    <div class="celebration-card">
+      <div class="celebration-icon" id="celebration-icon">✨</div>
+      <h3 class="celebration-title" id="celebration-title">太棒了！</h3>
+      <p class="celebration-desc" id="celebration-desc"></p>
+      <div class="celebration-actions">
+        <button type="button" class="primary-cta-btn compact" id="btn-celebration-primary">太棒了，继续！</button>
+        <button type="button" class="ghost-btn hidden" id="btn-celebration-secondary">去小镇看看</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 家长成长中心 & 错题本弹窗 ==================== -->
   <div class="modal-backdrop hidden" id="parent-modal" role="dialog" aria-modal="true" aria-labelledby="parent-modal-title">
     <div class="parent-sheet">
       <div class="parent-header">
-        <h2 id="parent-modal-title">学习成长记录</h2>
+        <h2 id="parent-modal-title">📊 家长成长中心</h2>
         <button type="button" class="icon-btn" id="btn-parent-close" aria-label="关闭">✕</button>
       </div>
 
       <div class="parent-summary-grid">
-        <div class="summary-box">
-          <span>累计雪花</span>
-          <strong id="p-total-snow">0</strong>
-        </div>
-        <div class="summary-box">
-          <span>累计打卡</span>
-          <strong id="p-total-days">0 天</strong>
-        </div>
-        <div class="summary-box">
-          <span>完成雪人</span>
-          <strong id="p-snowmen-done">0 个</strong>
-        </div>
-        <div class="summary-box">
-          <span>今日正确率</span>
-          <strong id="p-accuracy">100%</strong>
-        </div>
+        <div class="summary-box"><span>雪花币 / 累计</span><strong id="p-total-snow">0</strong></div>
+        <div class="summary-box"><span>累计打卡</span><strong id="p-total-days">0 天</strong></div>
+        <div class="summary-box"><span>冒险通关</span><strong id="p-map-done">0 / 21</strong></div>
+        <div class="summary-box"><span>今日正确率</span><strong id="p-accuracy">100%</strong></div>
       </div>
 
       <div class="calendar-strip-block">
-        <h3>最近 7 天打卡日历</h3>
+        <h3>最近 7 天打卡日历（每日目标 45 分钟）</h3>
         <div class="checkin-calendar" id="checkin-calendar"></div>
+      </div>
+
+      <div class="wrong-box-block">
+        <h3>📝 智能错题本（待打败雪怪题目：<span id="p-wrong-num">0</span> 道）</h3>
+        <p class="wrong-box-tip">答错的题目会自动收进错题本，挑战「👹 错题打雪怪」或每周第 5 天 BOSS 战时优先出现，答对后自动移出。</p>
       </div>
 
       <div class="parent-footer">
@@ -362,6 +612,7 @@
     </div>
   </div>
 
+  <script src="data.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
