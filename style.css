@@ -33,8 +33,9 @@ html, body {
   margin: 0; padding: 0; min-height: 100%;
   font-family: var(--font-rounded);
   color: var(--ink-primary);
-  background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 40%, var(--sky-bottom) 100%);
-  background-attachment: fixed;
+  background:
+    linear-gradient(180deg, rgba(16, 36, 68, 0.22) 0%, rgba(28, 58, 96, 0.16) 45%, rgba(230, 242, 255, 0.28) 100%),
+    url("assets/arctic_winter_bg.jpg") center top / cover fixed no-repeat;
   overflow-x: hidden;
 }
 
@@ -124,7 +125,13 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .tab-panel.active { display: flex; }
 
 .section-block { display: flex; flex-direction: column; gap: 9px; }
-.section-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.section-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 10px; border-radius: 14px;
+  background: rgba(255, 255, 255, 0.86); backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 3px 10px rgba(16, 40, 76, 0.08);
+}
 .section-title { margin: 0; font-size: 1rem; font-weight: 900; }
 .section-title.big { font-size: 1.18rem; }
 .app-title { margin: 2px 0 0; font-size: 1.18rem; font-weight: 900; line-height: 1.25; }
@@ -209,6 +216,8 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .mg-puzzle { background: linear-gradient(145deg, #ffffff 0%, #fff6e8 100%); }
 .mg-match { background: linear-gradient(145deg, #ffffff 0%, #ebfbf3 100%); }
 .mg-poem { background: linear-gradient(145deg, #ffffff 0%, #fff0f4 100%); }
+.mg-english { background: linear-gradient(145deg, #ffffff 0%, #f1f0ff 100%); }
+.mg-write { background: linear-gradient(145deg, #ffffff 0%, #fff9e6 100%); }
 
 .map-progress-chip { font-size: 0.76rem; font-weight: 700; color: #2068ad; background: rgba(46, 139, 232, 0.1); padding: 3px 9px; border-radius: var(--radius-pill); }
 
@@ -351,71 +360,74 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .planet-chip.is-conquered { background: #fff7dc; border-color: rgba(255, 184, 0, 0.55); color: #9c5b00; font-weight: 800; }
 .planet-chip.is-conquered .pl-emoji { filter: none; opacity: 1; }
 
-.rocket-canvas-wrap { position: relative; width: 100%; max-width: 340px; margin: 0 auto; overflow: hidden; border-radius: 18px; }
-.rocket-scene-svg { width: 100%; height: auto; display: block; border-radius: 18px; }
+.rocket-canvas-wrap { position: relative; width: 100%; max-width: 360px; margin: 0 auto; overflow: hidden; border-radius: 18px; }
+.photo-viewport {
+  position: relative; width: 100%; aspect-ratio: 4 / 3;
+  border-radius: 18px; overflow: hidden; background: #0f203a;
+  box-shadow: 0 10px 26px rgba(15, 36, 68, 0.28);
+}
+.stage-photo {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+  transition: filter 0.55s ease, transform 0.6s ease, opacity 0.45s ease;
+}
+.photo-viewport.paint-aurora .stage-photo { filter: saturate(1.18) hue-rotate(-14deg) contrast(1.04); }
+.photo-viewport.paint-gold .stage-photo { filter: sepia(0.18) saturate(1.28) brightness(1.05); }
+.photo-viewport.rumble { animation: rocketRumble 0.12s linear infinite; }
+.photo-viewport.liftoff-flash .liftoff-photo { animation: liftoffZoom 1.6s ease-out forwards; }
+@keyframes liftoffZoom {
+  0% { transform: scale(1.06); filter: brightness(1.35); }
+  100% { transform: scale(1); filter: brightness(1.05); }
+}
+
+.photo-veil {
+  position: absolute; pointer-events: none;
+  transition: height 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease;
+}
+.snowman-veil {
+  left: 0; top: 0; width: 48%; height: 100%;
+  background: linear-gradient(180deg, rgba(16, 38, 72, 0.24) 0%, rgba(16, 38, 72, 0.34) 100%);
+  backdrop-filter: saturate(0.45);
+}
+.rocket-veil {
+  right: 0; top: 0; width: 52%; height: 100%;
+  background: linear-gradient(180deg, rgba(14, 34, 68, 0.72) 0%, rgba(20, 52, 98, 0.62) 100%);
+  backdrop-filter: blur(3px);
+  border-bottom: 2px dashed rgba(130, 208, 255, 0.85);
+  display: flex; align-items: flex-end; justify-content: center; padding-bottom: 36px;
+}
+.rocket-veil.fully-built { height: 0% !important; opacity: 0; border-bottom: none; }
+.veil-label {
+  font-size: 0.72rem; font-weight: 900; color: #dff2ff;
+  background: rgba(15, 42, 82, 0.78); padding: 3px 9px;
+  border-radius: var(--radius-pill); border: 1px solid rgba(130, 208, 255, 0.45);
+}
+
+.photo-hud-top, .photo-hud-bottom {
+  position: absolute; left: 8px; right: 8px; z-index: 3;
+  display: flex; justify-content: space-between; align-items: center; gap: 6px;
+  pointer-events: none;
+}
+.photo-hud-top { top: 8px; }
+.photo-hud-bottom { bottom: 8px; }
+.hud-chip {
+  font-size: 0.66rem; font-weight: 800; padding: 3px 8px;
+  border-radius: var(--radius-pill); background: rgba(255, 255, 255, 0.88);
+  color: #1a324d; backdrop-filter: blur(6px);
+  box-shadow: 0 2px 8px rgba(10, 24, 48, 0.2);
+}
+.hud-chip.dark {
+  background: rgba(12, 28, 54, 0.72); color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
 
 .launch-countdown {
   position: absolute; inset: 0; z-index: 6;
   display: flex; align-items: center; justify-content: center;
   font-size: 4.5rem; font-weight: 900; color: #ffe066;
-  text-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+  text-shadow: 0 6px 24px rgba(0, 0, 0, 0.75);
   pointer-events: none; animation: popIn 0.3s ease;
 }
-
-/* 火箭未装配（科幻虚线蓝图）vs 已装配（红白/极光/黄金涂装） */
-.rocket-part { transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1.4, 0.36, 1); transform-box: fill-box; transform-origin: center; }
-.rocket-part:not(.is-built) .rp-body,
-.rocket-part:not(.is-built) .rp-nose,
-.rocket-part:not(.is-built) .rp-wing,
-.rocket-part:not(.is-built) .rp-metal,
-.rocket-part:not(.is-built) .rp-accent,
-.rocket-part:not(.is-built) .rp-window,
-.rocket-part:not(.is-built) .rp-tip,
-.rocket-part:not(.is-built) .rp-pad,
-.rocket-part:not(.is-built) .rp-pad-leg {
-  fill: rgba(145, 200, 255, 0.14); stroke: #7cc0ff; stroke-width: 2; stroke-dasharray: 5 4;
-}
-.rocket-part:not(.is-built) .rp-antenna,
-.rocket-part:not(.is-built) .rp-tower { stroke: #7cc0ff; stroke-dasharray: 5 4; }
-.rocket-part:not(.is-built) .rp-detail { opacity: 0; }
-
-/* 默认红白航天涂装 */
-.rocket-part.is-built .rp-body { fill: #ffffff; stroke: #c5daf0; stroke-width: 2; }
-.rocket-part.is-built .rp-nose { fill: #e84855; stroke: #ba2c38; stroke-width: 2; }
-.rocket-part.is-built .rp-wing { fill: #ff7a3d; stroke: #d6551b; stroke-width: 2; }
-.rocket-part.is-built .rp-metal { fill: #6c849e; stroke: #475d75; stroke-width: 2; }
-.rocket-part.is-built .rp-accent { fill: #ffb800; }
-.rocket-part.is-built .rp-window { fill: #9ad8ff; stroke: #3b8ee2; stroke-width: 3; }
-.rocket-part.is-built .rp-antenna { stroke: #ffd166; }
-.rocket-part.is-built .rp-tip { fill: #ff7a3d; }
-.rocket-part.is-built .rp-pad { fill: #7fb8eb; stroke: #3b7ec2; stroke-width: 2; }
-.rocket-part.is-built .rp-pad-leg { fill: #5889ba; }
-.rocket-part.is-built .rp-tower { stroke: #9cc6ee; }
-.rocket-part.is-built .rp-detail { opacity: 1; }
-
-/* 极光蓝紫涂装 */
-.paint-aurora .rocket-part.is-built .rp-body { fill: #e8f4ff; stroke: #7f7fd5; }
-.paint-aurora .rocket-part.is-built .rp-nose { fill: #6c5ce7; stroke: #4834d4; }
-.paint-aurora .rocket-part.is-built .rp-wing { fill: #00cec9; stroke: #00a8a3; }
-
-/* 黄金王者涂装 */
-.paint-gold .rocket-part.is-built .rp-body { fill: #fff6cc; stroke: #e6a800; }
-.paint-gold .rocket-part.is-built .rp-nose { fill: #ffb800; stroke: #c98600; }
-.paint-gold .rocket-part.is-built .rp-wing { fill: #ff7a3d; stroke: #c9551c; }
-
-.rocket-part.just-built { animation: partLightUp 0.8s cubic-bezier(0.22, 1.5, 0.36, 1); }
-
-/* 发射震动 + 火箭轰隆冲向云霄动画 */
-.rocket-ship-group.rumble { animation: rocketRumble 0.14s linear infinite; }
 @keyframes rocketRumble { 0% { transform: translate(-2px, 0); } 50% { transform: translate(2px, 1px); } 100% { transform: translate(-2px, 0); } }
-.rocket-ship-group.liftoff { animation: rocketLiftoff 1.6s cubic-bezier(0.45, 0.02, 0.85, 0.25) forwards; }
-@keyframes rocketLiftoff {
-  0% { transform: translateY(0); }
-  20% { transform: translateY(-10px); }
-  100% { transform: translateY(-290px); opacity: 0.2; }
-}
-.rocket-flame { animation: flameFlicker 0.12s ease-in-out infinite alternate; transform-origin: 195px 218px; }
-@keyframes flameFlicker { from { transform: scaleY(0.88); } to { transform: scaleY(1.18); } }
 
 .rocket-cta-stack { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .launch-ready-btn {
@@ -433,8 +445,8 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 }
 .cert-btn:active { transform: translateY(2px); box-shadow: 0 3px 0 #d18c00; }
 
-/* 8 枚荣誉勋章墙 */
-.medals-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+/* 9 枚荣誉勋章墙 */
+.medals-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .medal-card {
   padding: 9px 4px; border-radius: 14px; background: #f2f7fc;
   border: 1.5px solid var(--border-soft); text-align: center;
@@ -815,6 +827,74 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   color: #ffffff; transform: scale(1.08); box-shadow: 0 4px 10px rgba(232, 72, 85, 0.3);
 }
 .poem-pool-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
+
+/* 微游戏 5：🇬🇧 每日趣味英语听音卡 */
+.en-card {
+  width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px;
+}
+.en-play-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 20px; border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, #4f8ef7 0%, #3a72e8 100%);
+  color: #ffffff; font-size: 1rem; font-weight: 900;
+  box-shadow: 0 5px 0 #2653b8;
+}
+.en-play-btn:active { transform: translateY(2px); box-shadow: 0 3px 0 #2653b8; }
+.en-word-big { font-size: 2rem; font-weight: 900; letter-spacing: 0.03em; color: #1f3c68; }
+.en-phonics-pill {
+  padding: 3px 12px; border-radius: var(--radius-pill);
+  background: #edf2ff; color: #3b5bdb; font-size: 0.8rem; font-weight: 800;
+}
+
+/* 微游戏 6：✍️ 田字格/米字格手指描红练字板 */
+.hw-wrapper {
+  width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px;
+}
+.hw-meta-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px;
+}
+.hw-pinyin-badge {
+  font-size: 1.05rem; font-weight: 900; color: #c9303d;
+  padding: 2px 10px; border-radius: var(--radius-pill); background: #fff0f2;
+}
+.hw-info-tag {
+  font-size: 0.72rem; font-weight: 800; color: var(--ink-secondary);
+  padding: 3px 8px; border-radius: var(--radius-pill); background: #ffffff; border: 1px solid var(--border-soft);
+}
+.hw-order-tip {
+  font-size: 0.76rem; font-weight: 800; color: #9c5b00;
+  background: #fff7dc; padding: 5px 10px; border-radius: 10px; text-align: center;
+}
+.hw-canvas-box {
+  position: relative; width: 226px; height: 226px;
+  border-radius: 14px; background: #fffdf7;
+  border: 3px solid #d9534f;
+  box-shadow: 0 6px 18px rgba(180, 72, 68, 0.14);
+  overflow: hidden;
+}
+.hw-canvas {
+  width: 100%; height: 100%; display: block;
+  touch-action: none; cursor: crosshair;
+}
+.hw-toolbar {
+  width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;
+}
+.ink-dot {
+  width: 28px; height: 28px; border-radius: 50%;
+  border: 2.5px solid #ffffff; box-shadow: 0 0 0 1.5px #cbd5e1;
+}
+.ink-dot.active { box-shadow: 0 0 0 2.5px var(--accent-sky); transform: scale(1.1); }
+.hw-clear-btn {
+  padding: 7px 12px; border-radius: 12px; background: #ffffff;
+  border: 1.5px solid var(--border-soft); font-size: 0.8rem; font-weight: 800; color: var(--ink-secondary);
+}
+.hw-submit-btn {
+  padding: 9px 18px; border-radius: 14px;
+  background: linear-gradient(180deg, #32b67a 0%, #249461 100%);
+  color: #ffffff; font-size: 0.9rem; font-weight: 900;
+  box-shadow: 0 4px 0 #186b45;
+}
+.hw-submit-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #186b45; }
 
 /* 通用选项雪球 */
 .quiz-choices { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }

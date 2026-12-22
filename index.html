@@ -97,10 +97,10 @@
           <div class="daily-schedule-list" id="daily-schedule-list"></div>
         </div>
 
-        <!-- 4 种触屏微游戏自由练习快捷栏 -->
+        <!-- 6 种触屏微游戏自由练习快捷栏 -->
         <div class="section-block">
           <div class="section-header">
-            <h2 class="section-title">🎮 自由加练 · 4大触屏微游戏</h2>
+            <h2 class="section-title">🎮 自由加练 · 6大触屏小游戏</h2>
             <div class="term-filter" role="tablist" aria-label="学期筛选">
               <button type="button" class="term-tab active" data-term="all" role="tab" aria-selected="true">全部</button>
               <button type="button" class="term-tab" data-term="g1s1" role="tab" aria-selected="false">上册</button>
@@ -128,6 +128,16 @@
               <span class="mg-emoji">🍡</span>
               <strong class="mg-title">古诗糖葫芦</strong>
               <span class="mg-sub">统编语文 · 语音接龙</span>
+            </button>
+            <button type="button" class="mg-card mg-english" id="mg-en_audio" data-mode="en_audio">
+              <span class="mg-emoji">🇬🇧</span>
+              <strong class="mg-title">听音学英语</strong>
+              <span class="mg-sub">英语启蒙 · 发音与拼读</span>
+            </button>
+            <button type="button" class="mg-card mg-write" id="mg-handwriting" data-mode="handwriting">
+              <span class="mg-emoji">✍️</span>
+              <strong class="mg-title">田字格练字</strong>
+              <span class="mg-sub">手指描红 · 笔顺口诀</span>
             </button>
           </div>
         </div>
@@ -218,158 +228,32 @@
           <!-- 5 大征服星球进度条 -->
           <div class="planets-strip" id="planets-strip" aria-label="星球探索进度"></div>
 
-          <!-- 发射台 + 6段火箭 + 雪人宇航员 SVG 舞台 -->
-          <div class="rocket-canvas-wrap" id="rocket-canvas-wrap">
+          <!-- 逼真写实版：冰雪雪人宇航员 + 航天发射台实景舞台（支持装配渐显与点火升空实景切换） -->
+          <div class="rocket-canvas-wrap photo-stage" id="rocket-canvas-wrap">
             <div class="sparkle-burst" id="sparkle-burst" aria-hidden="true"></div>
             <div class="launch-countdown hidden" id="launch-countdown">3</div>
-            <svg id="rocket-scene-svg" class="rocket-scene-svg" viewBox="0 0 340 265" role="img" aria-label="冰雪火箭发射台与雪人宇航员">
-              <defs>
-                <linearGradient id="spaceSky" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#13294b" />
-                  <stop offset="55%" stop-color="#214c7e" />
-                  <stop offset="100%" stop-color="#8ac4f4" />
-                </linearGradient>
-                <radialGradient id="snowGrad" cx="38%" cy="30%" r="70%">
-                  <stop offset="0%" stop-color="#FFFFFF" />
-                  <stop offset="75%" stop-color="#EEF6FF" />
-                  <stop offset="100%" stop-color="#D7E9FA" />
-                </radialGradient>
-                <linearGradient id="flameGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#fff3b0" />
-                  <stop offset="45%" stop-color="#ff9f1c" />
-                  <stop offset="100%" stop-color="#e84855" />
-                </linearGradient>
-              </defs>
 
-              <!-- 星空与雪地发射场 -->
-              <rect x="0" y="0" width="340" height="265" rx="20" fill="url(#spaceSky)" />
-              <circle cx="38" cy="30" r="2" fill="#fff7cc" />
-              <circle cx="92" cy="48" r="1.8" fill="#ffffff" />
-              <circle cx="152" cy="24" r="2.2" fill="#fff7cc" />
-              <circle cx="292" cy="36" r="2.2" fill="#ffffff" />
-              <circle cx="264" cy="70" r="1.6" fill="#ffd166" />
-              <!-- 右上角当前目标星球 -->
-              <g id="target-planet-sky">
-                <circle cx="286" cy="54" r="24" fill="#ffe066" opacity="0.22" />
-                <text x="286" y="63" text-anchor="middle" font-size="30" id="sky-planet-emoji">🌕</text>
-              </g>
-              <ellipse cx="170" cy="256" rx="185" ry="34" fill="#eef6ff" />
-              <ellipse cx="170" cy="260" rx="165" ry="26" fill="#ffffff" />
+            <div class="photo-viewport" id="rocket-photo-viewport">
+              <img src="assets/realistic_snowman_rocket.jpg" alt="冰雪宇航基地与可爱雪人" class="stage-photo base-photo" id="stage-photo-base" />
+              <img src="assets/rocket_liftoff.jpg" alt="火箭点火升空" class="stage-photo liftoff-photo hidden" id="stage-photo-liftoff" />
 
-              <!-- ================= 中央可组装大火箭（6 大部件，发射时整组升空！） ================= -->
-              <g id="rocket-ship-group" class="rocket-ship-group">
-                <!-- 发射喷射火焰（发射时显现） -->
-                <g id="rocket-launch-flame" class="rocket-flame hidden">
-                  <path d="M180,218 Q195,264 210,218 Q195,244 180,218 Z" fill="url(#flameGrad)" />
-                  <path d="M187,218 Q195,248 203,218 Z" fill="#ffffff" opacity="0.85" />
-                </g>
+              <!-- 左侧雪人未全部点亮时的冰霜渐亮遮罩 -->
+              <div class="photo-veil snowman-veil" id="snowman-photo-veil"></div>
+              <!-- 右侧火箭按 6 部件装配进度逐层揭开的蓝图遮罩 -->
+              <div class="photo-veil rocket-veil" id="rocket-photo-veil">
+                <span class="veil-label" id="rocket-veil-label">🚀 装配进度 0/6</span>
+              </div>
 
-                <!-- 部件 2: 火焰推进器 engine -->
-                <g class="rocket-part" id="rpart-engine" data-rpart="engine">
-                  <polygon points="181,196 209,196 216,218 174,218" class="rp-metal" />
-                  <rect x="184" y="216" width="22" height="5" rx="2" class="rp-accent" />
-                </g>
-
-                <!-- 部件 4: 星光平衡翼 wings -->
-                <g class="rocket-part" id="rpart-wings" data-rpart="wings">
-                  <polygon points="164,164 142,208 166,200" class="rp-wing" />
-                  <polygon points="226,164 248,208 224,200" class="rp-wing" />
-                </g>
-
-                <!-- 部件 3: 雪花燃料舱 body -->
-                <g class="rocket-part" id="rpart-body" data-rpart="body">
-                  <rect x="164" y="138" width="62" height="60" rx="8" class="rp-body" />
-                  <text x="195" y="176" text-anchor="middle" font-size="22" class="rp-detail">❄️</text>
-                </g>
-
-                <!-- 部件 5: 雪人驾驶舱 cabin -->
-                <g class="rocket-part" id="rpart-cabin" data-rpart="cabin">
-                  <path d="M164,142 L168,94 L222,94 L226,142 Z" class="rp-body" />
-                  <circle cx="195" cy="118" r="15" class="rp-window" />
-                  <text x="195" y="124" text-anchor="middle" font-size="16" class="rp-detail">⛄</text>
-                </g>
-
-                <!-- 部件 6: 极光导航头 nose -->
-                <g class="rocket-part" id="rpart-nose" data-rpart="nose">
-                  <path d="M168,96 Q195,38 222,96 Z" class="rp-nose" />
-                  <line x1="195" y1="54" x2="195" y2="38" class="rp-antenna" stroke-width="3" stroke-linecap="round" />
-                  <circle cx="195" cy="35" r="5" class="rp-tip" />
-                </g>
-              </g>
-
-              <!-- 部件 1: 冰雪发射台 pad（固定在地面） -->
-              <g class="rocket-part" id="rpart-pad" data-rpart="pad">
-                <rect x="140" y="220" width="110" height="14" rx="5" class="rp-pad" />
-                <rect x="152" y="232" width="16" height="10" rx="2" class="rp-pad-leg" />
-                <rect x="222" y="232" width="16" height="10" rx="2" class="rp-pad-leg" />
-                <line x1="244" y1="220" x2="244" y2="112" class="rp-tower" stroke-width="4" />
-                <line x1="226" y1="126" x2="244" y2="126" class="rp-tower" stroke-width="3" />
-              </g>
-
-              <!-- ================= 左侧小雪人宇航员队长（保留 8 部位点亮 + 自由换装！） ================= -->
-              <g transform="translate(-14, 72) scale(0.64)">
-                <g id="outfit-wear_cape" class="outfit-layer hidden">
-                  <path d="M124,144 L96,232 Q160,248 224,232 L196,144 Z" fill="#e84855" stroke="#b82c38" stroke-width="2" />
-                </g>
-                <g class="snowman-part" id="part-body" data-part="body"><circle cx="160" cy="186" r="56" class="part-fill-snow" /></g>
-                <g class="snowman-part" id="part-arms" data-part="arms">
-                  <path d="M108 172 L64 148 M78 156 L68 136" class="arm-stroke" stroke-linecap="round" />
-                  <path d="M212 172 L254 146 M240 155 L248 134" class="arm-stroke" stroke-linecap="round" />
-                  <circle cx="62" cy="146" r="8" class="mitten-fill" />
-                  <circle cx="256" cy="145" r="8" class="mitten-fill" />
-                </g>
-                <g class="snowman-part" id="part-head" data-part="head">
-                  <circle cx="160" cy="108" r="39" class="part-fill-snow" />
-                  <circle cx="146" cy="101" r="4.5" class="face-eye" />
-                  <circle cx="174" cy="101" r="4.5" class="face-eye" />
-                  <ellipse cx="136" cy="112" rx="6.5" ry="4" class="face-blush" />
-                  <ellipse cx="184" cy="112" rx="6.5" ry="4" class="face-blush" />
-                  <path d="M148 120 Q160 130 172 120" fill="none" class="face-smile" stroke-width="3.2" stroke-linecap="round" />
-                </g>
-                <g class="snowman-part" id="part-nose" data-part="nose"><path d="M160 107 L194 114 L160 119 Z" class="nose-fill" /></g>
-                <g class="snowman-part" id="part-scarf" data-part="scarf">
-                  <g id="outfit-wear_default">
-                    <rect x="122" y="136" width="76" height="17" rx="8.5" class="scarf-main" />
-                    <path d="M174 148 L188 186 Q180 192 169 186 L160 150 Z" class="scarf-tail" />
-                    <line x1="138" y1="137" x2="138" y2="152" class="scarf-stripe" />
-                    <line x1="156" y1="137" x2="156" y2="152" class="scarf-stripe" />
-                  </g>
-                  <g id="outfit-wear_bowtie" class="hidden">
-                    <polygon points="160,146 135,134 135,158" fill="#e84855" stroke="#b52e3a" stroke-width="2" />
-                    <polygon points="160,146 185,134 185,158" fill="#e84855" stroke="#b52e3a" stroke-width="2" />
-                    <circle cx="160" cy="146" r="7" fill="#ffb800" />
-                  </g>
-                </g>
-                <g class="snowman-part" id="part-buttons" data-part="buttons">
-                  <circle cx="160" cy="172" r="6.5" class="btn-gem-1" />
-                  <circle cx="160" cy="192" r="6.5" class="btn-gem-2" />
-                  <circle cx="160" cy="212" r="6.5" class="btn-gem-3" />
-                </g>
-                <g class="snowman-part" id="part-hat" data-part="hat">
-                  <g id="outfit-hat_default">
-                    <path d="M126 78 C128 42, 192 42, 194 78 Z" class="hat-body" />
-                    <rect x="120" y="72" width="80" height="14" rx="7" class="hat-brim" />
-                    <circle cx="160" cy="40" r="10" class="hat-pom" />
-                  </g>
-                  <g id="outfit-hat_bunny" class="hidden">
-                    <ellipse cx="142" cy="44" rx="10" ry="26" transform="rotate(-12 142 44)" fill="#ffffff" stroke="#f09bb2" stroke-width="2.5" />
-                    <ellipse cx="178" cy="44" rx="10" ry="26" transform="rotate(12 178 44)" fill="#ffffff" stroke="#f09bb2" stroke-width="2.5" />
-                    <rect x="122" y="68" width="76" height="15" rx="7.5" fill="#ffd6e0" stroke="#f09bb2" stroke-width="2" />
-                  </g>
-                  <g id="outfit-hat_astro" class="hidden">
-                    <circle cx="160" cy="104" r="46" fill="rgba(162, 217, 255, 0.28)" stroke="#6bc1ff" stroke-width="4" />
-                    <path d="M132,76 Q146,66 164,68" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" />
-                  </g>
-                  <g id="outfit-hat_crown" class="hidden">
-                    <polygon points="128,78 134,46 148,62 160,38 172,62 186,46 192,78" fill="#ffd166" stroke="#d99a00" stroke-width="2.5" />
-                  </g>
-                </g>
-                <g class="snowman-part" id="part-lantern" data-part="lantern">
-                  <line x1="256" y1="152" x2="256" y2="168" class="lantern-rope" stroke-width="2.5" />
-                  <rect x="242" y="168" width="28" height="32" rx="10" class="lantern-body" />
-                </g>
-              </g>
-            </svg>
+              <!-- 顶部实景 HUD 标签（当前装备装扮 & 火箭涂装 & 目标星球） -->
+              <div class="photo-hud-top">
+                <span class="hud-chip" id="hud-outfit-chip">🎅 经典小红帽</span>
+                <span class="hud-chip" id="hud-paint-chip">🚀 红白航天漆</span>
+              </div>
+              <div class="photo-hud-bottom">
+                <span class="hud-chip dark" id="hud-snowman-lit">⛄ 雪人已点亮 0/8</span>
+                <span class="hud-chip dark" id="hud-target-planet">🎯 冰晶月球</span>
+              </div>
+            </div>
           </div>
 
           <!-- 8个小雪人点亮进度条 -->
@@ -405,7 +289,7 @@
         <div class="section-block">
           <div class="section-header">
             <h2 class="section-title">🏅 寒假荣誉勋章墙</h2>
-            <span class="map-progress-chip">已获 <strong id="medals-count">0</strong> / 8</span>
+            <span class="map-progress-chip">已获 <strong id="medals-count">0</strong> / 9</span>
           </div>
           <div class="medals-grid" id="medals-grid"></div>
         </div>

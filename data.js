@@ -43,14 +43,15 @@ window.SNOWMAN_DATA = (function () {
   ];
 
   const ACHIEVEMENTS = [
-    { id: "ach_first",   emoji: "🌟", name: "寒假启航",   desc: "完成第 1 项每日任务",         check: (s) => Object.values(s.adventure.dailyProgress || {}).some((a) => a.length > 0) || s.totalSnowflakes >= 2 },
-    { id: "ach_day1",    emoji: "📅", name: "首日满星",   desc: "完成一整天 45 分钟 5 项任务",  check: (s) => (s.adventure.clearedDays || []).length >= 1 },
-    { id: "ach_streak3", emoji: "🔥", name: "坚持小标兵", desc: "累计打卡达到 3 天",           check: (s) => (s.checkInDates || []).length >= 3 },
-    { id: "ach_visual",  emoji: "🎬", name: "图解小博士", desc: "学完任意 1 节动画图解课",      check: (s) => (s.visualCompleted || []).length >= 1 },
-    { id: "ach_boss",    emoji: "👹", name: "雪怪克星",   desc: "成功打败 1 次雪怪 BOSS",       check: (s) => (s.stats?.bossWins || 0) >= 1 },
-    { id: "ach_rocket",  emoji: "🚀", name: "小小宇航员", desc: "亲手建造并发射 1 枚火箭",      check: (s) => (s.rocket?.launchedPlanets || []).length >= 1 },
-    { id: "ach_pet",     emoji: "🥚", name: "雪灵守护者", desc: "将小雪灵培养至第 2 阶段以上",  check: (s) => (s.pet?.exp || 0) >= 25 },
-    { id: "ach_rich",    emoji: "❄️", name: "雪花收藏家", desc: "累计收集 50 朵雪花",          check: (s) => (s.totalSnowflakes || 0) >= 50 }
+    { id: "ach_day1",    emoji: "📅", name: "首日满星",   desc: "完成一整天 45 分钟 6 项任务",   check: (s) => (s.adventure.clearedDays || []).length >= 1 },
+    { id: "ach_streak3", emoji: "🔥", name: "坚持小标兵", desc: "累计打卡达到 3 天",            check: (s) => (s.checkInDates || []).length >= 3 },
+    { id: "ach_visual",  emoji: "🎬", name: "图解小博士", desc: "学完任意 1 节动画图解课",       check: (s) => (s.visualCompleted || []).length >= 1 },
+    { id: "ach_english", emoji: "🇬🇧", name: "英语小达人", desc: "完成 1 次每日趣味英语闯关",     check: (s) => (s.stats?.englishDone || 0) >= 1 },
+    { id: "ach_write",   emoji: "✍️", name: "书法小名家", desc: "在田字格认真描红练字 2 个以上", check: (s) => (s.stats?.writtenChars || 0) >= 2 },
+    { id: "ach_boss",    emoji: "👹", name: "雪怪克星",   desc: "成功打败 1 次雪怪 BOSS",        check: (s) => (s.stats?.bossWins || 0) >= 1 },
+    { id: "ach_rocket",  emoji: "🚀", name: "小小宇航员", desc: "亲手建造并发射 1 枚火箭",       check: (s) => (s.rocket?.launchedPlanets || []).length >= 1 },
+    { id: "ach_pet",     emoji: "🥚", name: "雪灵守护者", desc: "将小雪灵培养至第 2 阶段以上",   check: (s) => (s.pet?.exp || 0) >= 25 },
+    { id: "ach_rich",    emoji: "❄️", name: "雪花收藏家", desc: "累计收集 50 朵雪花",           check: (s) => (s.totalSnowflakes || 0) >= 50 }
   ];
 
   /* ==================== 雪人宇航员装扮 & 火箭涂装（支持兑换 & 盲盒扭蛋） ==================== */
@@ -129,43 +130,40 @@ window.SNOWMAN_DATA = (function () {
     { id: "cube",  name: "图形魔方灵", color: "#2ab57d", accent: "#c3fae8", icon: "🧩", trait: "拼图找规律达人" }
   ];
 
-  /* ==================== 21天寒假每日45分钟任务分配（3节×15分钟护眼规划） ==================== */
-  /* 科学节奏：
-     - 第 1～10 天：一年级上册系统复习（10以内加减法、找规律、拼音识字反义词、上册6首古诗）
-     - 第 11～21 天：一年级下册核心预习（20以内凑十/破十法、平面图形拼组、青字家族与量词、下册古诗）
-     每天严格拆分为 3 个 15 分钟小节（共 5 项具体任务，合计 45 分钟）：
-       · 第1节（15分 · 数学与图解）：任务1 动画图解课(5分) + 任务2 冀教数学实战(10分)
-       · 第2节（15分 · 语文拼读诗）：任务3 冰雪连连看(8分) + 任务4 古诗糖葫芦(7分)
-       · 第3节（15分 · 巩固与养成）：任务5 雪怪巩固/BOSS战(10分) + 自由小镇换装/喂雪灵(5分) */
+  /* ==================== 21天寒假每日45分钟全科任务分配（3节×15分钟） ==================== */
+  /* 每天严格分为 3 个 15 分钟护眼小节（共 6 项任务，合计 45 分钟）：
+     · 第1节（15分 · 数学与图解）：① 图解微课(5分) + ② 冀教数学实战(10分)
+     · 第2节（15分 · 语文与练字）：③ 语文连连看&古诗接龙(8分) + ④ 田字格手指描红练字(7分)
+     · 第3节（15分 · 英语与巩固）：⑤ 每日趣味英语听读(7分) + ⑥ 错题雪怪巩固&造火箭(8分) */
   const DAILY_THEMES = [
-    // 第1周 · 冰晶森林（上册基础复习）
-    { day: 1,  zone: "冰晶森林", phase: "上册复习", term: "g1s1", title: "寒假启航 · 10以内加法",    vl: "vl_snowflake", mathMode: "math_fight",  mathTitle: "10以内加法打雪仗",   matchId: "im1", matchTitle: "自然汉字拼音配对",   poemId: "pc1", poemTitle: "《咏鹅》糖葫芦",   boss: false, bossName: "森林小雪怪", reward: 12 },
-    { day: 2,  zone: "冰晶森林", phase: "上册复习", term: "g1s1", title: "森林规律 · 图形排排队",    vl: "vl_shapes",    mathMode: "drag_puzzle", mathTitle: "颜色图形规律拼图",   matchId: "im2", matchTitle: "反义词冰块消消乐",   poemId: "pc2", poemTitle: "《画》糖葫芦",     boss: false, bossName: "图形小雪怪", reward: 12 },
-    { day: 3,  zone: "冰晶森林", phase: "上册复习", term: "g1s1", title: "雪球减法 · 巧算10以内",   vl: "vl_snowflake", mathMode: "math_fight",  mathTitle: "10以内减法打雪仗",   matchId: "im3", matchTitle: "趣味字谜连连看",     poemId: "pc3", poemTitle: "《悯农》糖葫芦",   boss: false, bossName: "减法小雪怪", reward: 12 },
-    { day: 4,  zone: "冰晶森林", phase: "上册复习", term: "g1s1", title: "数字火车 · 递增与递减",    vl: "vl_shapes",    mathMode: "drag_puzzle", mathTitle: "数字规律火车拼图",   matchId: "im4", matchTitle: "翘舌音拼音配对",     poemId: "pc4", poemTitle: "《古朗月行》接龙", boss: false, bossName: "数字小雪怪", reward: 12 },
-    { day: 5,  zone: "冰晶森林", phase: "周测BOSS", term: "g1s1", title: "第1周总结 · 击退冰霜雪怪", vl: "vl_snowflake", mathMode: "math_fight",  mathTitle: "上册加减混合冲刺",   matchId: "im1", matchTitle: "第1周拼音大复盘",    poemId: "pc5", poemTitle: "《风》糖葫芦",     boss: true,  bossName: "冰霜大雪怪", reward: 20 },
+    // 第1周 · 冰晶森林（一年级上册基础复习）
+    { day: 1,  zone: "冰晶森林", phase: "上册复习", term: "g1s1", title: "寒假启航 · 加法/雪花/问候",  vl: "vl_snowflake", mathMode: "math_fight",  mathTitle: "10以内加法打雪仗",   matchId: "im1", poemId: "pc1", cnTitle: "拼音配对 +《咏鹅》",    writeIds: ["hw1", "hw2"],   writeTitle: "练字：一、三",   enTopic: "winter",  enTitle: "冬日词汇 Snow/Ice",     boss: false, bossName: "森林小雪怪", reward: 12 },
+    { day: 2,  zone: "冰晶森林", phase: "上册复习", term: "g1s1", title: "森林规律 · 图形/反义词/颜色", vl: "vl_shapes",    mathMode: "drag_puzzle", mathTitle: "颜色图形规律拼图",   matchId: "im2", poemId: "pc2", cnTitle: "反义词 +《画》",        writeIds: ["hw3", "hw4"],   writeTitle: "练字：十、木",   enTopic: "color",   enTitle: "彩虹颜色 Red/Blue",     boss: false, bossName: "图形小雪怪", reward: 12 },
+    { day: 3,  zone: "冰晶森林", phase: "上册复习", term: "g1s1", title: "雪球减法 · 字谜/数字英语",    vl: "vl_snowflake", mathMode: "math_fight",  mathTitle: "10以内减法打雪仗",   matchId: "im3", poemId: "pc3", cnTitle: "趣味字谜 +《悯农》",    writeIds: ["hw5", "hw6"],   writeTitle: "练字：日、月",   enTopic: "number",  enTitle: "英文数字 One~Ten",      boss: false, bossName: "减法小雪怪", reward: 12 },
+    { day: 4,  zone: "冰晶森林", phase: "上册复习", term: "g1s1", title: "数字火车 · 翘舌音/小动物",    vl: "vl_shapes",    mathMode: "drag_puzzle", mathTitle: "数字规律火车拼图",   matchId: "im4", poemId: "pc4", cnTitle: "翘舌音 +《古朗月行》",  writeIds: ["hw7", "hw8"],   writeTitle: "练字：山、水",   enTopic: "animal",  enTitle: "可爱动物 Cat/Dog",      boss: false, bossName: "数字小雪怪", reward: 12 },
+    { day: 5,  zone: "冰晶森林", phase: "周测BOSS", term: "g1s1", title: "第1周总结 · 击退冰霜雪怪",    vl: "vl_snowflake", mathMode: "math_fight",  mathTitle: "上册加减混合冲刺",   matchId: "im1", poemId: "pc5", cnTitle: "拼音复盘 +《风》",      writeIds: ["hw9", "hw10"],  writeTitle: "练字：火、大",   enTopic: "fruit",   enTitle: "美味水果 Apple/Pear",   boss: true,  bossName: "冰霜大雪怪", reward: 20 },
 
-    // 第2周 · 算术雪坡（上册综合拔高）
-    { day: 6,  zone: "算术雪坡", phase: "上册巩固", term: "g1s1", title: "连加连减 · 算术雪坡",      vl: "vl_make_ten",  mathMode: "math_fight",  mathTitle: "连加连减打雪仗",     matchId: "im2", matchTitle: "反义词速配挑战",     poemId: "pc1", poemTitle: "复习《咏鹅》朗读", boss: false, bossName: "雪坡小雪怪", reward: 13 },
-    { day: 7,  zone: "算术雪坡", phase: "上册巩固", term: "g1s1", title: "果盘规律 · 逻辑小侦探",    vl: "vl_shapes",    mathMode: "drag_puzzle", mathTitle: "周期规律拖拽拼图",   matchId: "im3", matchTitle: "合体字谜消消乐",     poemId: "pc2", poemTitle: "复习《画》朗读",   boss: false, bossName: "逻辑小雪怪", reward: 13 },
-    { day: 8,  zone: "算术雪坡", phase: "上册巩固", term: "g1s1", title: "未知加数 · 寻找好朋友",    vl: "vl_make_ten",  mathMode: "math_fight",  mathTitle: "凑十与未知数挑战",   matchId: "im4", matchTitle: "易错声调拼音配对",   poemId: "pc3", poemTitle: "复习《悯农》朗读", boss: false, bossName: "凑十小雪怪", reward: 13 },
-    { day: 9,  zone: "算术雪坡", phase: "上册巩固", term: "g1s1", title: "立体图形 · 滚一滚拼一拼",  vl: "vl_shapes",    mathMode: "drag_puzzle", mathTitle: "规律与图形综合拼图", matchId: "im1", matchTitle: "看字选音大闯关",     poemId: "pc4", poemTitle: "复习《古朗月行》", boss: false, bossName: "积木小雪怪", reward: 13 },
-    { day: 10, zone: "算术雪坡", phase: "周测BOSS", term: "g1s1", title: "第2周总结 · 上册满星决战", vl: "vl_make_ten",  mathMode: "math_fight",  mathTitle: "上册数学满分冲刺",   matchId: "im3", matchTitle: "上册语文词句总复习", poemId: "pc5", poemTitle: "复习《风》接龙",   boss: true,  bossName: "算术雪球王", reward: 22 },
+    // 第2周 · 算术雪坡（一年级上册巩固拔高）
+    { day: 6,  zone: "算术雪坡", phase: "上册巩固", term: "g1s1", title: "连加连减 · 身体部位英语",     vl: "vl_make_ten",  mathMode: "math_fight",  mathTitle: "连加连减打雪仗",     matchId: "im2", poemId: "pc1", cnTitle: "反义词 +《咏鹅》",      writeIds: ["hw11", "hw12"], writeTitle: "练字：人、天",   enTopic: "body",    enTitle: "身体部位 Eye/Nose",     boss: false, bossName: "雪坡小雪怪", reward: 13 },
+    { day: 7,  zone: "算术雪坡", phase: "上册巩固", term: "g1s1", title: "果盘规律 · 礼貌问候英语",     vl: "vl_shapes",    mathMode: "drag_puzzle", mathTitle: "周期规律拖拽拼图",   matchId: "im3", poemId: "pc2", cnTitle: "合体字谜 +《画》",      writeIds: ["hw4", "hw5"],   writeTitle: "练字：木、日",   enTopic: "greet",   enTitle: "礼貌问候 Hello/Thanks", boss: false, bossName: "逻辑小雪怪", reward: 13 },
+    { day: 8,  zone: "算术雪坡", phase: "上册巩固", term: "g1s1", title: "未知加数 · 自然天空英语",     vl: "vl_make_ten",  mathMode: "math_fight",  mathTitle: "凑十与未知数挑战",   matchId: "im4", poemId: "pc3", cnTitle: "易错声调 +《悯农》",    writeIds: ["hw6", "hw7"],   writeTitle: "练字：月、山",   enTopic: "nature",  enTitle: "自然天空 Sun/Star",     boss: false, bossName: "凑十小雪怪", reward: 13 },
+    { day: 9,  zone: "算术雪坡", phase: "上册巩固", term: "g1s1", title: "立体图形 · 书包文具英语",     vl: "vl_shapes",    mathMode: "drag_puzzle", mathTitle: "规律与图形综合拼图", matchId: "im1", poemId: "pc4", cnTitle: "识字拼音 +《古朗月行》", writeIds: ["hw8", "hw9"],   writeTitle: "练字：水、火",   enTopic: "school",  enTitle: "校园文具 Book/Bag",     boss: false, bossName: "积木小雪怪", reward: 13 },
+    { day: 10, zone: "算术雪坡", phase: "周测BOSS", term: "g1s1", title: "第2周总结 · 上册满星决战",    vl: "vl_make_ten",  mathMode: "math_fight",  mathTitle: "上册数学满分冲刺",   matchId: "im3", poemId: "pc5", cnTitle: "上册语文 +《风》",      writeIds: ["hw10", "hw12"], writeTitle: "练字：大、天",   enTopic: "all",     enTitle: "英语词汇周测复盘",      boss: true,  bossName: "算术雪球王", reward: 22 },
 
-    // 第3周 · 拼音冰屋（一年级下册正式预习）
-    { day: 11, zone: "拼音冰屋", phase: "下册预习", term: "g1s2", title: "下册启航 · 9加几凑十法",   vl: "vl_make_ten",  mathMode: "math_fight",  mathTitle: "20以内进位打雪仗",   matchId: "im6", matchTitle: "《春夏秋冬》连连看", poemId: "pc6", poemTitle: "预习《春晓》接龙", boss: false, bossName: "春风小雪怪", reward: 14 },
-    { day: 12, zone: "拼音冰屋", phase: "下册预习", term: "g1s2", title: "平面图形 · 三角拼正方",    vl: "vl_shapes",    mathMode: "drag_puzzle", mathTitle: "平面图形拖拽拼组",   matchId: "im5", matchTitle: "《小青蛙》青字家族", poemId: "pc7", poemTitle: "预习《静夜思》",   boss: false, bossName: "几何小雪怪", reward: 14 },
-    { day: 13, zone: "拼音冰屋", phase: "下册预习", term: "g1s2", title: "8加几7加几 · 凑十进阶",    vl: "vl_make_ten",  mathMode: "math_fight",  mathTitle: "进位加法连击挑战",   matchId: "im7", matchTitle: "下册常用量词配对",   poemId: "pc8", poemTitle: "预习《寻隐者不遇》", boss: false, bossName: "量词小雪怪", reward: 14 },
-    { day: 14, zone: "拼音冰屋", phase: "下册预习", term: "g1s2", title: "雪屋拼合 · 图形创意课",    vl: "vl_shapes",    mathMode: "drag_puzzle", mathTitle: "正方形与长方形拼合", matchId: "im5", matchTitle: "偏旁部首火眼金睛",   poemId: "pc6", poemTitle: "背诵《春晓》巩固", boss: false, bossName: "偏旁小雪怪", reward: 14 },
-    { day: 15, zone: "拼音冰屋", phase: "周测BOSS", term: "g1s2", title: "第3周总结 · 顽皮拼音怪",   vl: "vl_snowflake", mathMode: "math_fight",  mathTitle: "下册进位加法小测",   matchId: "im6", matchTitle: "四季与青字综合配对", poemId: "pc7", poemTitle: "背诵《静夜思》巩固", boss: true,  bossName: "顽皮拼音怪", reward: 24 },
+    // 第3周 · 拼音冰屋（一年级下册核心预习）
+    { day: 11, zone: "拼音冰屋", phase: "下册预习", term: "g1s2", title: "下册启航 · 9加几/春夏秋冬",   vl: "vl_make_ten",  mathMode: "math_fight",  mathTitle: "20以内进位打雪仗",   matchId: "im6", poemId: "pc6", cnTitle: "春夏秋冬 +《春晓》",    writeIds: ["hw13", "hw14"], writeTitle: "下册字：春、风", enTopic: "season",  enTitle: "四季英语 Spring/Winter", boss: false, bossName: "春风小雪怪", reward: 14 },
+    { day: 12, zone: "拼音冰屋", phase: "下册预习", term: "g1s2", title: "平面图形 · 青字家族/静夜思",  vl: "vl_shapes",    mathMode: "drag_puzzle", mathTitle: "平面图形拖拽拼组",   matchId: "im5", poemId: "pc7", cnTitle: "青字家族 +《静夜思》",  writeIds: ["hw15", "hw16"], writeTitle: "下册字：冬、雪", enTopic: "winter",  enTitle: "冰雪词汇进阶听读",      boss: false, bossName: "几何小雪怪", reward: 14 },
+    { day: 13, zone: "拼音冰屋", phase: "下册预习", term: "g1s2", title: "凑十进阶 · 常用量词/小动物",  vl: "vl_make_ten",  mathMode: "math_fight",  mathTitle: "进位加法连击挑战",   matchId: "im7", poemId: "pc8", cnTitle: "量词配对 +《寻隐者》",  writeIds: ["hw17", "hw18"], writeTitle: "下册字：花、飞", enTopic: "animal",  enTitle: "动物单词听辨挑战",      boss: false, bossName: "量词小雪怪", reward: 14 },
+    { day: 14, zone: "拼音冰屋", phase: "下册预习", term: "g1s2", title: "雪屋拼合 · 偏旁辨析/水果",    vl: "vl_shapes",    mathMode: "drag_puzzle", mathTitle: "正方形长方形拼合",   matchId: "im5", poemId: "pc6", cnTitle: "偏旁部首 +《春晓》",    writeIds: ["hw19", "hw20"], writeTitle: "下册字：青、晴", enTopic: "fruit",   enTitle: "水果双语趣味听读",      boss: false, bossName: "偏旁小雪怪", reward: 14 },
+    { day: 15, zone: "拼音冰屋", phase: "周测BOSS", term: "g1s2", title: "第3周总结 · 顽皮拼音怪",      vl: "vl_snowflake", mathMode: "math_fight",  mathTitle: "下册进位加法小测",   matchId: "im6", poemId: "pc7", cnTitle: "四季词句 +《静夜思》",  writeIds: ["hw21", "hw22"], writeTitle: "下册字：早、明", enTopic: "color",   enTitle: "颜色与数字英语挑战",    boss: true,  bossName: "顽皮拼音怪", reward: 24 },
 
-    // 第4周 · 极光雪山与城堡（下册进阶预习 + 总复习）
-    { day: 16, zone: "极光雪山", phase: "下册进阶", term: "g1s2", title: "破十法 · 20以内退位减",    vl: "vl_make_ten",  mathMode: "math_fight",  mathTitle: "破十法退位打雪仗",   matchId: "im7", matchTitle: "量词搭配大挑战",     poemId: "pc8", poemTitle: "巩固《寻隐者不遇》", boss: false, bossName: "退位小雪怪", reward: 15 },
-    { day: 17, zone: "极光雪山", phase: "下册进阶", term: "g1s2", title: "巧拼圆与屋 · 空间思维",    vl: "vl_shapes",    mathMode: "drag_puzzle", mathTitle: "半圆与小屋拖拽拼图", matchId: "im5", matchTitle: "青字家族速配",       poemId: "pc6", poemTitle: "《春晓》语音跟读", boss: false, bossName: "雪山小雪怪", reward: 15 },
-    { day: 18, zone: "极光雪山", phase: "下册进阶", term: "g1s2", title: "想加算减 · 20以内速算",    vl: "vl_make_ten",  mathMode: "math_fight",  mathTitle: "20以内加减混合战",   matchId: "im6", matchTitle: "春夏秋冬词句配对",   poemId: "pc7", poemTitle: "《静夜思》语音跟读", boss: false, bossName: "速算小雪怪", reward: 15 },
-    { day: 19, zone: "极光雪山", phase: "寒假冲刺", term: "all",  title: "上下册融通 · 图形与规律",  vl: "vl_shapes",    mathMode: "drag_puzzle", mathTitle: "规律+图形双拼挑战",  matchId: "im2", matchTitle: "反义词与量词大乱斗", poemId: "pc4", poemTitle: "李白古诗双连击",   boss: false, bossName: "极光小雪怪", reward: 15 },
-    { day: 20, zone: "极光雪山", phase: "周测BOSS", term: "all",  title: "第4周总结 · 诗词大雪怪",   vl: "vl_snowflake", mathMode: "math_fight",  mathTitle: "全寒假口算巅峰战",   matchId: "im5", matchTitle: "全寒假识字拼音总测", poemId: "pc8", poemTitle: "下册古诗全通关",   boss: true,  bossName: "诗词大雪怪", reward: 26 },
-    { day: 21, zone: "极光城堡", phase: "收官盛典", term: "all",  title: "第21天 · 冰雪王国大满贯",  vl: "vl_make_ten",  mathMode: "math_fight",  mathTitle: "一年级王者综合算术", matchId: "im6", matchTitle: "一年级王者语文配对", poemId: "pc7", poemTitle: "寒假古诗收官朗诵", boss: true,  bossName: "冰雪大魔王", reward: 35 }
+    // 第4周 · 极光雪山与城堡（下册进阶预习 + 综合收官）
+    { day: 16, zone: "极光雪山", phase: "下册进阶", term: "g1s2", title: "破十法 · 20以内退位减",       vl: "vl_make_ten",  mathMode: "math_fight",  mathTitle: "破十法退位打雪仗",   matchId: "im7", poemId: "pc8", cnTitle: "量词挑战 +《寻隐者》",  writeIds: ["hw13", "hw16"], writeTitle: "复习写：春、雪", enTopic: "body",    enTitle: "五官身体英语听辨",      boss: false, bossName: "退位小雪怪", reward: 15 },
+    { day: 17, zone: "极光雪山", phase: "下册进阶", term: "g1s2", title: "巧拼圆与屋 · 空间思维",       vl: "vl_shapes",    mathMode: "drag_puzzle", mathTitle: "半圆与小屋拖拽拼图", matchId: "im5", poemId: "pc6", cnTitle: "青字家族 +《春晓》",    writeIds: ["hw14", "hw17"], writeTitle: "复习写：风、花", enTopic: "nature",  enTitle: "日月星辰英语听读",      boss: false, bossName: "雪山小雪怪", reward: 15 },
+    { day: 18, zone: "极光雪山", phase: "下册进阶", term: "g1s2", title: "想加算减 · 20以内速算",       vl: "vl_make_ten",  mathMode: "math_fight",  mathTitle: "20以内加减混合战",   matchId: "im6", poemId: "pc7", cnTitle: "四季配对 +《静夜思》",  writeIds: ["hw19", "hw20"], writeTitle: "复习写：青、晴", enTopic: "school",  enTitle: "开学文具英语预热",      boss: false, bossName: "速算小雪怪", reward: 15 },
+    { day: 19, zone: "极光雪山", phase: "寒假冲刺", term: "all",  title: "上下册融通 · 图形与英语",     vl: "vl_shapes",    mathMode: "drag_puzzle", mathTitle: "规律+图形双拼挑战",  matchId: "im2", poemId: "pc4", cnTitle: "反义词 +《古朗月行》",  writeIds: ["hw18", "hw22"], writeTitle: "精练字：飞、明", enTopic: "greet",   enTitle: "日常口语问候实战",      boss: false, bossName: "极光小雪怪", reward: 15 },
+    { day: 20, zone: "极光雪山", phase: "周测BOSS", term: "all",  title: "第4周总结 · 诗词大雪怪",      vl: "vl_snowflake", mathMode: "math_fight",  mathTitle: "全寒假口算巅峰战",   matchId: "im5", poemId: "pc8", cnTitle: "下册识字 +《寻隐者》",  writeIds: ["hw15", "hw21"], writeTitle: "精练字：冬、早", enTopic: "season",  enTitle: "四季主题英语总测",      boss: true,  bossName: "诗词大雪怪", reward: 26 },
+    { day: 21, zone: "极光城堡", phase: "收官盛典", term: "all",  title: "第21天 · 冰雪王国大满贯",     vl: "vl_make_ten",  mathMode: "math_fight",  mathTitle: "一年级王者综合算术", matchId: "im6", poemId: "pc7", cnTitle: "寒假语文收官朗诵",      writeIds: ["hw13", "hw20"], writeTitle: "收官字：春、晴", enTopic: "all",     enTitle: "寒假英语王者通关",      boss: true,  bossName: "冰雪大魔王", reward: 35 }
   ];
 
   const VL_TITLE_MAP = {
@@ -174,7 +172,7 @@ window.SNOWMAN_DATA = (function () {
     vl_snowflake: "小雪花诞生科普图解"
   };
 
-  // 将每日主题展开为标准 3 节（每节 15 分钟，共 45 分钟，5 项具体可勾选任务）
+  // 将每日主题展开为标准 3 节（每节 15 分钟，共 45 分钟，6 项全科任务）
   const ADVENTURE_LEVELS = DAILY_THEMES.map((d) => ({
     ...d,
     icon: d.boss ? (d.day === 21 ? "🏰" : "👹") : (d.mathMode === "math_fight" ? "⛄" : "🧩"),
@@ -202,50 +200,63 @@ window.SNOWMAN_DATA = (function () {
         kind: "quiz",
         mode: d.mathMode,
         term: d.term,
-        count: 4,
+        count: 3,
         title: `冀教数学：${d.mathTitle}`,
-        sub: d.mathMode === "math_fight" ? "完成 4 题算术打雪仗，触发连击加币" : "完成 4 题手指拖拽拼图，锻炼空间与规律"
+        sub: d.mathMode === "math_fight" ? "3 题算术打雪仗，触发连击加币" : "3 题手指拖拽拼图，练空间与规律"
       },
       {
-        id: "t3_match",
+        id: "t3_cn",
         section: 2,
-        sectionTitle: "第2节 · 语文拼读与古诗 (15分钟)",
+        sectionTitle: "第2节 · 语文与练字 (15分钟)",
         minutes: 8,
-        icon: "🧊",
-        kind: "quiz",
-        mode: "ice_match",
-        term: d.term,
-        preferredId: d.matchId,
-        count: 2,
-        title: `统编语文：${d.matchTitle}`,
-        sub: "完成 2 轮冰雪连连看，巩固拼音识字"
-      },
-      {
-        id: "t4_poem",
-        section: 2,
-        sectionTitle: "第2节 · 语文拼读与古诗 (15分钟)",
-        minutes: 7,
         icon: "🍡",
-        kind: "quiz",
-        mode: "poem_chain",
+        kind: "cn_combo",
         term: d.term,
-        preferredId: d.poemId,
-        count: 2,
-        title: `古诗接龙：${d.poemTitle}`,
-        sub: "串出古诗糖葫芦并跟着语音大声朗读"
+        matchId: d.matchId,
+        poemId: d.poemId,
+        title: `统编语文：${d.cnTitle}`,
+        sub: "1 轮冰雪连连看 + 1 首古诗糖葫芦跟读"
       },
       {
-        id: "t5_boss",
+        id: "t4_write",
+        section: 2,
+        sectionTitle: "第2节 · 语文与练字 (15分钟)",
+        minutes: 7,
+        icon: "✍️",
+        kind: "quiz",
+        mode: "handwriting",
+        term: d.term,
+        preferredIds: d.writeIds,
+        count: 2,
+        title: `田字格练字：${d.writeTitle}`,
+        sub: "手指在红线米字格里描红 2 个字，听笔顺口诀"
+      },
+      {
+        id: "t5_english",
         section: 3,
-        sectionTitle: "第3节 · 错题雪怪巩固 & 造火箭奖励 (15分钟)",
-        minutes: 15,
+        sectionTitle: "第3节 · 英语启蒙 & 巩固造火箭 (15分钟)",
+        minutes: 7,
+        icon: "🇬🇧",
+        kind: "quiz",
+        mode: "en_audio",
+        term: d.term,
+        topic: d.enTopic,
+        count: 3,
+        title: `趣味英语：${d.enTitle}`,
+        sub: "听纯正英文发音选图片，跟读自然拼读"
+      },
+      {
+        id: "t6_boss",
+        section: 3,
+        sectionTitle: "第3节 · 英语启蒙 & 巩固造火箭 (15分钟)",
+        minutes: 8,
         icon: d.boss ? "👹" : "🛡️",
         kind: "boss",
         term: d.term,
         bossName: d.bossName,
         isMajorBoss: d.boss,
         title: d.boss ? `周测 BOSS：打败${d.bossName}` : `每日巩固：赶走${d.bossName}`,
-        sub: "优先清空错题本（10分）+ 去航天基地造火箭看勋章（5分）"
+        sub: "清空错题本 + 去航天基地造火箭看奖状"
       }
     ]
   }));
@@ -574,6 +585,54 @@ window.SNOWMAN_DATA = (function () {
         fullSpeak: "松下问童子，言师采药去。",
         hint: "师父上山采药去了：言师采药去！"
       }
+    ],
+
+    /* ---------- 5. 每日趣味英语（听纯正英文发音选图 + 自然拼读启蒙） ---------- */
+    en_audio: [
+      { id: "en1",  term: "g1s1", topic: "winter", word: "Snowman", phonics: "Snow · man", zh: "小雪人", prompt: "听一听英文单词，选出对应的图片！", speakEn: "Snowman", choices: [{ val: "⛄", label: "小雪人" }, { val: "☀️", label: "太阳" }, { val: "🍎", label: "苹果" }, { val: "🐱", label: "小猫" }], answer: "⛄", hint: "Snow 是雪，man 是人，合起来就是小雪人！" },
+      { id: "en2",  term: "g1s1", topic: "winter", word: "Snow",    phonics: "S · now",    zh: "雪花",   prompt: "听一听英文发音，找到对应的冬天物品！", speakEn: "Snow",    choices: [{ val: "❄️", label: "雪花" }, { val: "🌧️", label: "下雨" }, { val: "🔥", label: "火焰" }, { val: "🌸", label: "花朵" }], answer: "❄️", hint: "Snow 读作斯诺，意思是白白的雪花！" },
+      { id: "en3",  term: "g1s1", topic: "color",  word: "Red",     phonics: "R · e · d",  zh: "红色",   prompt: "听英文选颜色：哪个是 Red？", speakEn: "Red", choices: [{ val: "🔴", label: "红色" }, { val: "🔵", label: "蓝色" }, { val: "🟢", label: "绿色" }, { val: "🟡", label: "黄色" }], answer: "🔴", hint: "Red 是像小红帽一样的红色！" },
+      { id: "en4",  term: "g1s1", topic: "color",  word: "Blue",    phonics: "Bl · ue",    zh: "蓝色",   prompt: "听英文选颜色：哪个是 Blue？", speakEn: "Blue", choices: [{ val: "🔵", label: "蓝色" }, { val: "🔴", label: "红色" }, { val: "🟡", label: "黄色" }, { val: "🟣", label: "紫色" }], answer: "🔵", hint: "Blue 是天空和大海的蓝色！" },
+      { id: "en5",  term: "g1s1", topic: "number", word: "Five",    phonics: "F · i · ve", zh: "数字5",  prompt: "听英文数字：Five 是几？", speakEn: "Five", choices: [{ val: "5️⃣", label: "数字 5" }, { val: "3️⃣", label: "数字 3" }, { val: "7️⃣", label: "数字 7" }, { val: "9️⃣", label: "数字 9" }], answer: "5️⃣", hint: "One, two, three, four, five！Five 是 5！" },
+      { id: "en6",  term: "g1s1", topic: "number", word: "Ten",     phonics: "T · e · n",  zh: "数字10", prompt: "听英文数字：Ten 是几？", speakEn: "Ten", choices: [{ val: "🔟", label: "数字 10" }, { val: "2️⃣", label: "数字 2" }, { val: "6️⃣", label: "数字 6" }, { val: "8️⃣", label: "数字 8" }], answer: "🔟", hint: "两只手一共 10 根手指，就是 Ten！" },
+      { id: "en7",  term: "g1s1", topic: "animal", word: "Cat",     phonics: "C · a · t",  zh: "小猫",   prompt: "听英文找动物朋友：Cat 是谁？", speakEn: "Cat", choices: [{ val: "🐱", label: "小猫" }, { val: "🐶", label: "小狗" }, { val: "🐦", label: "小鸟" }, { val: "🐟", label: "小鱼" }], answer: "🐱", hint: "喵喵叫的小猫咪是 Cat！" },
+      { id: "en8",  term: "g1s1", topic: "animal", word: "Bird",    phonics: "B · ir · d", zh: "小鸟",   prompt: "听英文找动物朋友：Bird 是谁？", speakEn: "Bird", choices: [{ val: "🐦", label: "小鸟" }, { val: "🐶", label: "小狗" }, { val: "🐰", label: "兔子" }, { val: "🐼", label: "熊猫" }], answer: "🐦", hint: "天上飞来飞去唱歌的小鸟是 Bird！" },
+      { id: "en9",  term: "g1s1", topic: "fruit",  word: "Apple",   phonics: "A · pple",   zh: "苹果",   prompt: "听英文找水果：Apple 是哪个？", speakEn: "Apple", choices: [{ val: "🍎", label: "苹果" }, { val: "🍐", label: "鸭梨" }, { val: "🍌", label: "香蕉" }, { val: "🍊", label: "橘子" }], answer: "🍎", hint: "A is for Apple，红红的大苹果！" },
+      { id: "en10", term: "g1s1", topic: "fruit",  word: "Banana",  phonics: "Ba · na · na", zh: "香蕉", prompt: "听英文找水果：Banana 是哪个？", speakEn: "Banana", choices: [{ val: "🍌", label: "香蕉" }, { val: "🍎", label: "苹果" }, { val: "🍓", label: "草莓" }, { val: "🍇", label: "葡萄" }], answer: "🍌", hint: "黄黄弯弯像小船的水果是 Banana！" },
+      { id: "en11", term: "g1s1", topic: "body",   word: "Nose",    phonics: "N · o · se", zh: "鼻子",   prompt: "摸一摸脸蛋：Nose 是哪里？", speakEn: "Nose", choices: [{ val: "👃", label: "鼻子" }, { val: "👀", label: "眼睛" }, { val: "👂", label: "耳朵" }, { val: "👄", label: "嘴巴" }], answer: "👃", hint: "小雪人长长的胡萝卜就是 Nose（鼻子）！" },
+      { id: "en12", term: "g1s1", topic: "greet",  word: "Thank you", phonics: "Thank · you", zh: "谢谢你", prompt: "礼貌小达人：听到 Thank you 是什么意思？", speakEn: "Thank you", choices: [{ val: "🙏", label: "谢谢你" }, { val: "👋", label: "再见" }, { val: "😴", label: "晚安" }, { val: "🍽️", label: "吃饭" }], answer: "🙏", hint: "别人帮了你，要笑着说 Thank you（谢谢你）！" },
+      { id: "en13", term: "g1s2", topic: "nature", word: "Star",    phonics: "St · ar",    zh: "星星",   prompt: "【下册启蒙】听英文找天空宝贝：Star 是什么？", speakEn: "Star", choices: [{ val: "⭐", label: "星星" }, { val: "☀️", label: "太阳" }, { val: "🌙", label: "月亮" }, { val: "☁️", label: "白云" }], answer: "⭐", hint: "Twinkle twinkle little Star，一闪一闪小星星！" },
+      { id: "en14", term: "g1s2", topic: "school", word: "Book",    phonics: "B · oo · k", zh: "书本",   prompt: "【下册启蒙】开学文具听辨：Book 是什么？", speakEn: "Book", choices: [{ val: "📖", label: "书本" }, { val: "✏️", label: "铅笔" }, { val: "🎒", label: "书包" }, { val: "📏", label: "尺子" }], answer: "📖", hint: "每天打开阅读的绘本和课本就是 Book！" },
+      { id: "en15", term: "g1s2", topic: "season", word: "Spring",  phonics: "Spr · ing",  zh: "春天",   prompt: "【下册启蒙】听英文找季节：Spring 是哪个季节？", speakEn: "Spring", choices: [{ val: "🌸", label: "春天" }, { val: "❄️", label: "冬天" }, { val: "☀️", label: "夏天" }, { val: "🍁", label: "秋天" }], answer: "🌸", hint: "百花开放、春风吹的季节是 Spring（春天）！" },
+      { id: "en16", term: "g1s2", topic: "season", word: "Winter",  phonics: "Win · ter",  zh: "冬天",   prompt: "【下册启蒙】听英文找季节：Winter 是哪个季节？", speakEn: "Winter", choices: [{ val: "⛄", label: "冬天" }, { val: "🌸", label: "春天" }, { val: "🍉", label: "夏天" }, { val: "🍁", label: "秋天" }], answer: "⛄", hint: "堆雪人、放寒假的季节就是 Winter（冬天）！" }
+    ],
+
+    /* ---------- 6. 每日田字格手指描红练字（一年级上册复习 + 下册必写生字） ---------- */
+    handwriting: [
+      // 上册必写基础字
+      { id: "hw1",  term: "g1s1", ch: "一", py: "yī",   strokes: 1, structure: "独体字", order: "横", hint: "写在横中线上，从左往右平稳起笔、顿笔收尾！" },
+      { id: "hw2",  term: "g1s1", ch: "三", py: "sān",  strokes: 3, structure: "独体字", order: "横、横、横", hint: "第二横最短，第三横最长，三横间距要均匀哦！" },
+      { id: "hw3",  term: "g1s1", ch: "十", py: "shí",  strokes: 2, structure: "独体字", order: "横、竖", hint: "先横后竖！竖画写在竖中线上要站直！" },
+      { id: "hw4",  term: "g1s1", ch: "木", py: "mù",   strokes: 4, structure: "独体字", order: "横、竖、撇、捺", hint: "竖画笔直，撇和捺像树根一样舒展开！" },
+      { id: "hw5",  term: "g1s1", ch: "日", py: "rì",   strokes: 4, structure: "独体字", order: "竖、横折、横、横", hint: "先外后内再封口，整体写得窄长端正！" },
+      { id: "hw6",  term: "g1s1", ch: "月", py: "yuè",  strokes: 4, structure: "独体字", order: "撇、横折钩、横、横", hint: "左边是竖撇，里面两小横靠左不靠右！" },
+      { id: "hw7",  term: "g1s1", ch: "山", py: "shān", strokes: 3, structure: "独体字", order: "竖、竖折、竖", hint: "先写中间最高的一竖，再写竖折和右边一竖！" },
+      { id: "hw8",  term: "g1s1", ch: "水", py: "shuǐ", strokes: 4, structure: "独体字", order: "竖钩、横撇、撇、捺", hint: "先中间竖钩，再写左右两边像水花一样展开！" },
+      { id: "hw9",  term: "g1s1", ch: "火", py: "huǒ",  strokes: 4, structure: "独体字", order: "点、撇、撇、捺", hint: "先写左右两点一撇，再写中间的“人”字！" },
+      { id: "hw10", term: "g1s1", ch: "大", py: "dà",   strokes: 3, structure: "独体字", order: "横、撇、捺", hint: "横画居中偏上，撇捺张开站稳脚跟！" },
+      { id: "hw11", term: "g1s1", ch: "人", py: "rén",  strokes: 2, structure: "独体字", order: "撇、捺", hint: "先撇后捺，撇高捺低，像两条腿稳稳站立！" },
+      { id: "hw12", term: "g1s1", ch: "天", py: "tiān", strokes: 4, structure: "独体字", order: "横、横、撇、捺", hint: "第一横短，第二横长，撇捺舒展撑起蓝天！" },
+      // 下册核心预习生字
+      { id: "hw13", term: "g1s2", ch: "春", py: "chūn", strokes: 9, structure: "上下结构", order: "三横、撇、捺、下面写日", hint: "上面三横紧凑，撇捺像雨伞盖住下面的“日”！" },
+      { id: "hw14", term: "g1s2", ch: "风", py: "fēng", strokes: 4, structure: "半包围", order: "撇、横斜钩、撇、点", hint: "先写外框风字框，再写里面的撇和长点！" },
+      { id: "hw15", term: "g1s2", ch: "冬", py: "dōng", strokes: 5, structure: "上下结构", order: "撇、横撇、捺、点、点", hint: "上面折文撇捺舒展，下面两点上下对齐在竖中线！" },
+      { id: "hw16", term: "g1s2", ch: "雪", py: "xuě",  strokes: 11, structure: "上下结构", order: "雨字头 + 下面倒山(彐)", hint: "上宽下窄，雨字头横钩舒展，下面横画间距均匀！" },
+      { id: "hw17", term: "g1s2", ch: "花", py: "huā",  strokes: 7, structure: "上下结构", order: "草字头 + 下面写化", hint: "先写草字头，再写左单人旁、右撇竖弯钩！" },
+      { id: "hw18", term: "g1s2", ch: "飞", py: "fēi",  strokes: 3, structure: "独体字", order: "横斜钩、撇、点", hint: "横斜钩像小鸟翅膀弯弯向上，再写撇和点！" },
+      { id: "hw19", term: "g1s2", ch: "青", py: "qīng", strokes: 8, structure: "上下结构", order: "三横一竖 + 下面写月", hint: "上面第三横最长，下面月字撇改成竖！" },
+      { id: "hw20", term: "g1s2", ch: "晴", py: "qíng", strokes: 12, structure: "左右结构", order: "日字旁 + 右边写青", hint: "左窄右宽，日字旁写瘦一点给右边的青留空间！" },
+      { id: "hw21", term: "g1s2", ch: "早", py: "zǎo",  strokes: 6, structure: "上下结构", order: "上面写日 + 下面写十", hint: "日字写扁一点居中，下面十字长横托住！" },
+      { id: "hw22", term: "g1s2", ch: "明", py: "míng", strokes: 8, structure: "左右结构", order: "日字旁 + 右边写月", hint: "左窄右宽，日字偏上，月字修长站稳！" }
     ]
   };
 

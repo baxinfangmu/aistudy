@@ -98,6 +98,20 @@
       } catch (err) {}
     },
 
+    speakEn(text, force = false) {
+      if (!text) return;
+      if (!force && !this.enabled) return;
+      if (!("speechSynthesis" in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = "en-US";
+        utter.rate = 0.85;
+        utter.pitch = 1.05;
+        window.speechSynthesis.speak(utter);
+      } catch (err) {}
+    },
+
     stop() {
       if ("speechSynthesis" in window) {
         try { window.speechSynthesis.cancel(); } catch (err) {}
@@ -159,7 +173,9 @@
           selectedDay: 1
         },
         stats: {
-          bossWins: 0
+          bossWins: 0,
+          englishDone: 0,
+          writtenChars: 0
         },
         wrongIds: [],
         pet: {
@@ -202,7 +218,11 @@
               dailyProgress: p.adventure?.dailyProgress && typeof p.adventure.dailyProgress === "object" ? p.adventure.dailyProgress : {},
               selectedDay: Number(p.adventure?.selectedDay || 1)
             },
-            stats: { bossWins: Number(p.stats?.bossWins || 0) },
+            stats: {
+              bossWins: Number(p.stats?.bossWins || 0),
+              englishDone: Number(p.stats?.englishDone || 0),
+              writtenChars: Number(p.stats?.writtenChars || 0)
+            },
             wrongIds: Array.isArray(p.wrongIds) ? p.wrongIds : [],
             pet: { ...fallback.pet, ...(p.pet || {}) },
             visualCompleted: Array.isArray(p.visualCompleted) ? p.visualCompleted : [],
@@ -333,7 +353,7 @@
   }
 
   function findQuestionById(id) {
-    for (const mode of ["math_fight", "drag_puzzle", "ice_match", "poem_chain"]) {
+    for (const mode of ["math_fight", "drag_puzzle", "ice_match", "poem_chain", "en_audio"]) {
       const found = (DATA.QUESTION_BANK[mode] || []).find((q) => q.id === id);
       if (found) return { mode, q: found };
     }
@@ -740,10 +760,16 @@
         rocketPartsCount: document.getElementById("rocket-parts-count"),
         rocketBubble: document.getElementById("rocket-bubble"),
         planetsStrip: document.getElementById("planets-strip"),
-        rocketSceneSvg: document.getElementById("rocket-scene-svg"),
-        skyPlanetEmoji: document.getElementById("sky-planet-emoji"),
-        rocketShipGroup: document.getElementById("rocket-ship-group"),
-        rocketLaunchFlame: document.getElementById("rocket-launch-flame"),
+        rocketPhotoViewport: document.getElementById("rocket-photo-viewport"),
+        stagePhotoBase: document.getElementById("stage-photo-base"),
+        stagePhotoLiftoff: document.getElementById("stage-photo-liftoff"),
+        snowmanPhotoVeil: document.getElementById("snowman-photo-veil"),
+        rocketPhotoVeil: document.getElementById("rocket-photo-veil"),
+        rocketVeilLabel: document.getElementById("rocket-veil-label"),
+        hudOutfitChip: document.getElementById("hud-outfit-chip"),
+        hudPaintChip: document.getElementById("hud-paint-chip"),
+        hudSnowmanLit: document.getElementById("hud-snowman-lit"),
+        hudTargetPlanet: document.getElementById("hud-target-planet"),
         launchCountdown: document.getElementById("launch-countdown"),
         sparkleBurst: document.getElementById("sparkle-burst"),
         partsStrip: document.getElementById("parts-strip"),
@@ -1010,7 +1036,10 @@
       this.dom.btnQuizClose.addEventListener("click", () => this.closeQuiz());
       this.dom.btnQuizSpeak.addEventListener("click", () => {
         const cur = this.session.items[this.session.index];
-        if (cur?.q?.speak) VoiceSpeaker.speak(cur.q.speak, true);
+        if (!cur) return;
+        if (cur.mode === "en_audio" && cur.q.speakEn) VoiceSpeaker.speakEn(cur.q.speakEn, true);
+        else if (cur.mode === "handwriting") VoiceSpeaker.speak(`${cur.q.ch}，${cur.q.structure}，共${cur.q.strokes}画，笔顺是：${cur.q.order}`, true);
+        else if (cur.q.speak) VoiceSpeaker.speak(cur.q.speak, true);
       });
       this.dom.btnQuizHint.addEventListener("click", () => {
         SoundFX.tap();
@@ -1167,13 +1196,13 @@
       if (nextTask) {
         const idxNum = plan.tasks.findIndex((t) => t.id === nextTask.id) + 1;
         this.dom.btnNextTaskLabel.textContent = `🚀 开始第 ${idxNum} 项：${nextTask.title}`;
-        this.dom.heroCtaReward.textContent = `全部 5 项完成获满星大礼包：+${plan.reward} ❄️ + 1 张扭蛋券`;
+        this.dom.heroCtaReward.textContent = `全部 6 项完成获满星大礼包：+${plan.reward} ❄️ + 1 张扭蛋券`;
       } else {
         this.dom.btnNextTaskLabel.textContent = `🌟 第 ${plan.day} 天已满星！去航天基地造火箭`;
         this.dom.heroCtaReward.textContent = day < 21 ? "点击右上角 ▶ 可开启下一天，或重玩任意任务" : "恭喜完成全部 21 天寒假计划！";
       }
 
-      // 按 3 个 15 分钟小节分组渲染 5 项具体任务
+      // 按 3 个 15 分钟小节分组渲染 6 项全科任务
       const sections = [1, 2, 3];
       this.dom.dailyScheduleList.innerHTML = sections.map((secNum) => {
         const secTasks = plan.tasks.filter((t) => t.section === secNum);
@@ -1214,7 +1243,6 @@
         });
       });
 
-      // 自由练习学期筛选
       const filter = this.state.settings.termFilter;
       this.dom.termTabs.forEach((tab) => {
         const active = tab.dataset.term === filter;
@@ -1222,7 +1250,6 @@
         tab.setAttribute("aria-selected", String(active));
       });
 
-      // 21 天总览地图
       const clearedSet = new Set(this.state.adventure.clearedDays);
       this.dom.mapClearedCount.textContent = String(clearedSet.size);
       this.dom.adventureMapList.innerHTML = DATA.ADVENTURE_LEVELS.map((lv) => {
@@ -1236,7 +1263,7 @@
             <div class="map-node-body">
               <div class="map-node-top"><span class="map-day-tag">第 ${lv.day} 天 · ${lv.zone} · ${lv.phase}</span></div>
               <span class="map-node-title">${lv.title}</span>
-              <span class="map-node-meta">3节共45分钟 · 已完成 ${lvDone}/5 项 · 满星 +${lv.reward}❄️</span>
+              <span class="map-node-meta">3节45分全科 · 已完成 ${lvDone}/6 项 · 满星 +${lv.reward}❄️</span>
             </div>
             <span class="map-node-status">${isCleared ? "满星 ✓" : isSelected ? "查看中" : isLocked ? "🔒" : "去规划"}</span>
           </button>
@@ -1261,6 +1288,23 @@
         this.switchTab("visual");
         return;
       }
+      if (task.kind === "cn_combo") {
+        const matchQ = DATA.QUESTION_BANK.ice_match.find((q) => q.id === task.matchId) || DATA.QUESTION_BANK.ice_match[0];
+        const poemQ = DATA.QUESTION_BANK.poem_chain.find((q) => q.id === task.poemId) || DATA.QUESTION_BANK.poem_chain[0];
+        this.launchQuizSession({
+          type: "daily_task",
+          day: plan.day,
+          taskId: task.id,
+          mode: "cn_combo",
+          title: task.title,
+          items: [
+            { mode: "ice_match", q: matchQ },
+            { mode: "poem_chain", q: poemQ }
+          ],
+          rewardBonus: 5
+        });
+        return;
+      }
       if (task.kind === "boss") {
         this.startBossBattle({
           title: `第 ${plan.day} 天 · ${task.bossName}`,
@@ -1274,8 +1318,7 @@
         });
         return;
       }
-      // kind === 'quiz'
-      const items = this.pickQuestionsForMode(task.mode, task.term, task.count || 3, task.preferredId);
+      const items = this.pickQuestionsForMode(task.mode, task.term, task.count || 3, task.preferredIds || task.preferredId, task.topic);
       this.launchQuizSession({
         type: "daily_task",
         day: plan.day,
@@ -1399,7 +1442,7 @@
       return DATA.PLANETS.find((p) => !done.has(p.id)) || DATA.PLANETS[DATA.PLANETS.length - 1];
     },
 
-    renderRocketBase(justBuiltPartId = null, justLitSnowmanId = null) {
+    renderRocketBase() {
       const built = this.state.rocket.builtParts;
       const conquered = new Set(this.state.rocket.launchedPlanets);
       const targetPlanet = this.getCurrentTargetPlanet();
@@ -1410,14 +1453,30 @@
       this.dom.rocketMissionBadge.textContent = conquered.size >= DATA.PLANETS.length
         ? "👑 全星系征服"
         : `目标：${targetPlanet.name}`;
-      this.dom.skyPlanetEmoji.textContent = targetPlanet.emoji;
 
-      // 应用火箭涂装 class
-      this.dom.rocketSceneSvg.classList.remove("paint-classic", "paint-aurora", "paint-gold");
-      this.dom.rocketSceneSvg.classList.add(this.state.rocket.equippedPaint || "paint_classic");
-      // 修正 class 名匹配 style.css (.paint-aurora / .paint-gold)
+      // 实景照片滤镜（按所选火箭涂装微调氛围光色）
+      this.dom.rocketPhotoViewport.classList.remove("paint-classic", "paint-aurora", "paint-gold");
       const paintKey = (this.state.rocket.equippedPaint || "paint_classic").replace("_", "-");
-      this.dom.rocketSceneSvg.classList.add(paintKey);
+      this.dom.rocketPhotoViewport.classList.add(paintKey);
+
+      // 左侧雪人渐亮遮罩：每点亮 1 个部位，实景雪人照片越清晰明亮
+      const litCount = this.state.snowman.litParts.length;
+      const snowRatio = litCount / DATA.SNOWMAN_PARTS.length;
+      this.dom.snowmanPhotoVeil.style.opacity = String(Math.max(0, 1 - snowRatio).toFixed(2));
+
+      // 右侧火箭渐显遮罩：每装配 1 块部件，蓝图遮罩向上揭开 1/6，展示真实大火箭！
+      const remainRocketRatio = Math.max(0, 1 - built.length / DATA.ROCKET_PARTS.length);
+      this.dom.rocketPhotoVeil.style.height = `${Math.round(remainRocketRatio * 100)}%`;
+      this.dom.rocketPhotoVeil.classList.toggle("fully-built", readyToLaunch);
+      this.dom.rocketVeilLabel.textContent = `🚀 装配进度 ${built.length}/6`;
+
+      // 更新实景 HUD 徽章
+      const hatObj = DATA.SHOP_ITEMS.find((i) => i.id === this.state.snowman.equippedHat) || DATA.SHOP_ITEMS[0];
+      const paintObj = DATA.SHOP_ITEMS.find((i) => i.id === this.state.rocket.equippedPaint) || DATA.SHOP_ITEMS.find((i) => i.id === "paint_classic");
+      this.dom.hudOutfitChip.textContent = `${hatObj.emoji} ${hatObj.name}`;
+      this.dom.hudPaintChip.textContent = `${paintObj.emoji} ${paintObj.name}`;
+      this.dom.hudSnowmanLit.textContent = `⛄ 雪人已点亮 ${litCount}/8`;
+      this.dom.hudTargetPlanet.textContent = `🎯 ${targetPlanet.name}`;
 
       // 5 颗星球进度条
       const plShort = { p1: "月球", p2: "火星", p3: "彩虹星", p4: "水晶星", p5: "王者星" };
@@ -1432,54 +1491,17 @@
         `;
       }).join("");
 
-      // 火箭 6 个部件 SVG 状态
-      DATA.ROCKET_PARTS.forEach((rp) => {
-        const el = document.getElementById(`rpart-${rp.id}`);
-        if (!el) return;
-        const isBuilt = built.includes(rp.id);
-        el.classList.toggle("is-built", isBuilt);
-        if (justBuiltPartId === rp.id) {
-          el.classList.remove("just-built");
-          void el.offsetWidth;
-          el.classList.add("just-built");
-        }
-      });
-
-      // 雪人宇航员 8 部位点亮 + 换装
+      // 雪人 8 部位进度芯片
       const litParts = this.state.snowman.litParts;
       DATA.SNOWMAN_PARTS.forEach((p) => {
-        const svgEl = document.getElementById(`part-${p.id}`);
         const chipEl = this.dom.partsStrip.querySelector(`[data-chip-part="${p.id}"]`);
-        const isLit = litParts.includes(p.id);
-        if (svgEl) {
-          svgEl.classList.toggle("is-lit", isLit);
-          if (justLitSnowmanId === p.id) {
-            svgEl.classList.remove("just-lit");
-            void svgEl.offsetWidth;
-            svgEl.classList.add("just-lit");
-          }
-        }
-        if (chipEl) chipEl.classList.toggle("is-lit", isLit);
+        if (chipEl) chipEl.classList.toggle("is-lit", litParts.includes(p.id));
       });
 
-      ["hat_default", "hat_bunny", "hat_astro", "hat_crown"].forEach((id) => {
-        const el = document.getElementById(`outfit-${id}`);
-        if (el) el.classList.toggle("hidden", this.state.snowman.equippedHat !== id);
-      });
-      const wear = this.state.snowman.equippedWear;
-      const capeEl = document.getElementById("outfit-wear_cape");
-      const scarfDefEl = document.getElementById("outfit-wear_default");
-      const bowEl = document.getElementById("outfit-wear_bowtie");
-      if (capeEl) capeEl.classList.toggle("hidden", wear !== "wear_cape");
-      if (scarfDefEl) scarfDefEl.classList.toggle("hidden", wear === "wear_bowtie");
-      if (bowEl) bowEl.classList.toggle("hidden", wear !== "wear_bowtie");
-
-      // 点火发射按钮显示控制
       this.dom.btnLaunchRocket.classList.toggle("hidden", !readyToLaunch);
       this.dom.launchTargetSub.textContent = `飞向「${targetPlanet.name}」插上胜利小旗，赢「${targetPlanet.badge}」称号！`;
       this.dom.gachaCostLabel.textContent = this.state.gachaTickets > 0 ? `免费券 ×${this.state.gachaTickets}` : "10❄️";
 
-      // 6 大火箭部件装配车间
       this.dom.rocketWorkshopGrid.innerHTML = DATA.ROCKET_PARTS.map((rp) => {
         const isBuilt = built.includes(rp.id);
         return `
@@ -1520,15 +1542,15 @@
       StorageManager.save(this.state);
       SoundFX.lightUp();
       this.renderHeader();
-      this.renderRocketBase(partId);
+      this.renderRocketBase();
       this.triggerSparkleBurst();
 
       if (this.state.rocket.builtParts.length >= DATA.ROCKET_PARTS.length) {
-        const msg = "太帅啦！6 大部件全部组装完毕，快按【🚀 3-2-1 点火发射！】飞向太空吧！";
+        const msg = "太帅啦！6 大部件全部组装完毕，真实火箭已就绪，快按【🚀 3-2-1 点火发射！】！";
         this.showRocketBubble(msg);
         VoiceSpeaker.speak(msg);
       } else {
-        const msg = `咔哒！「${part.name}」安装成功！火箭又高了一截！`;
+        const msg = `咔哒！「${part.name}」安装成功！火箭又揭开了一大截！`;
         this.showRocketBubble(msg);
         VoiceSpeaker.speak(msg);
       }
@@ -1539,8 +1561,7 @@
       this.launching = true;
       const planet = this.getCurrentTargetPlanet();
 
-      this.dom.rocketLaunchFlame.classList.remove("hidden");
-      this.dom.rocketShipGroup.classList.add("rumble");
+      this.dom.rocketPhotoViewport.classList.add("rumble");
       this.dom.launchCountdown.classList.remove("hidden");
 
       const steps = [
@@ -1556,8 +1577,10 @@
           SoundFX.countdownBeep(st.high);
           VoiceSpeaker.speak(st.speak, true);
           if (st.high) {
-            this.dom.rocketShipGroup.classList.remove("rumble");
-            this.dom.rocketShipGroup.classList.add("liftoff");
+            this.dom.rocketPhotoViewport.classList.remove("rumble");
+            this.dom.stagePhotoBase.classList.add("hidden");
+            this.dom.stagePhotoLiftoff.classList.remove("hidden");
+            this.dom.rocketPhotoViewport.classList.add("liftoff-flash");
             this.triggerSparkleBurst();
           }
         }, st.delay);
@@ -1566,13 +1589,13 @@
       setTimeout(() => {
         this.launching = false;
         this.dom.launchCountdown.classList.add("hidden");
-        this.dom.rocketShipGroup.classList.remove("liftoff");
-        this.dom.rocketLaunchFlame.classList.add("hidden");
+        this.dom.rocketPhotoViewport.classList.remove("liftoff-flash");
+        this.dom.stagePhotoLiftoff.classList.add("hidden");
+        this.dom.stagePhotoBase.classList.remove("hidden");
 
         if (!this.state.rocket.launchedPlanets.includes(planet.id)) {
           this.state.rocket.launchedPlanets.push(planet.id);
         }
-        // 重置火箭发射台，开启下一颗星球的火箭建造工程！
         this.state.rocket.builtParts = [];
         this.state.gachaTickets += 1;
         this.state.pet.exp += 25;
@@ -1589,7 +1612,7 @@
           onPrimary: () => this.openCertModal(),
           secondaryLabel: "建造下一枚大火箭"
         });
-      }, 3700);
+      }, 4000);
     },
 
     renderMedals() {
@@ -1618,11 +1641,11 @@
               : "见习冰雪宇航员 ⛄";
 
       this.dom.certRankBadge.textContent = `当前头衔：${rank}`;
-      this.dom.certBody.textContent = `在寒假每日 45 分钟学习大冒险中，你坚持打卡 ${this.state.checkInDates.length} 天，累计收获 ${this.state.totalSnowflakes} 朵智慧雪花，特颁此证，继续加油！`;
+      this.dom.certBody.textContent = `在寒假每日 45 分钟全科学习大冒险中，你坚持打卡 ${this.state.checkInDates.length} 天，累计收获 ${this.state.totalSnowflakes} 朵智慧雪花，特颁此证，继续加油！`;
       this.dom.certStatsGrid.innerHTML = `
         <div class="cert-stat-box"><span>征服星球</span><strong>${planets} / 5</strong></div>
         <div class="cert-stat-box"><span>满星天数</span><strong>${clearedDays} / 21</strong></div>
-        <div class="cert-stat-box"><span>荣誉勋章</span><strong>${unlockedMedals.length} / 8</strong></div>
+        <div class="cert-stat-box"><span>荣誉勋章</span><strong>${unlockedMedals.length} / ${DATA.ACHIEVEMENTS.length}</strong></div>
       `;
       this.dom.certMedalsRow.innerHTML = unlockedMedals.length > 0
         ? unlockedMedals.map((m) => `<span title="${m.name}">${m.emoji}</span>`).join("")
@@ -1907,16 +1930,21 @@
     /* ========================================================================
        闯关会话 & 4大触屏微游戏
        ======================================================================== */
-    pickQuestionsForMode(mode, termFilter, count = 3, preferredId = null) {
+    pickQuestionsForMode(mode, termFilter, count = 3, preferred = null, topic = null) {
       const pool = DATA.QUESTION_BANK[mode] || [];
       let list = termFilter === "all" ? [...pool] : pool.filter((q) => q.term === termFilter);
+      if (topic && topic !== "all") {
+        const byTopic = pool.filter((q) => q.topic === topic);
+        if (byTopic.length > 0) list = [...byTopic, ...list.filter((q) => q.topic !== topic)];
+      }
       if (list.length === 0) list = [...pool];
 
       const picked = [];
-      if (preferredId) {
-        const pref = pool.find((q) => q.id === preferredId);
-        if (pref) picked.push(pref);
-      }
+      const prefIds = Array.isArray(preferred) ? preferred : preferred ? [preferred] : [];
+      prefIds.forEach((pid) => {
+        const pref = pool.find((q) => q.id === pid);
+        if (pref && !picked.some((p) => p.id === pref.id)) picked.push(pref);
+      });
       for (const q of shuffle(list)) {
         if (picked.length >= count) break;
         if (!picked.some((p) => p.id === q.id)) picked.push(q);
@@ -1925,14 +1953,22 @@
     },
 
     startFreeMiniGame(mode) {
-      const count = mode === "ice_match" ? 2 : 3;
+      const count = mode === "ice_match" || mode === "handwriting" ? 2 : 3;
+      const titleMap = {
+        math_fight: "算术打雪仗",
+        drag_puzzle: "手指拖拽拼图",
+        ice_match: "冰雪连连看",
+        poem_chain: "古诗糖葫芦",
+        en_audio: "听音学英语",
+        handwriting: "田字格手指练字"
+      };
       const items = this.pickQuestionsForMode(mode, this.state.settings.termFilter, count);
       this.launchQuizSession({
         type: "free",
         day: null,
         taskId: null,
         mode,
-        title: mode === "math_fight" ? "算术打雪仗" : mode === "drag_puzzle" ? "手指拖拽拼图" : mode === "ice_match" ? "冰雪连连看" : "古诗糖葫芦",
+        title: titleMap[mode] || "快乐闯关",
         items,
         rewardBonus: 0
       });
@@ -1948,9 +1984,9 @@
           usedIds.add(wid);
         }
       }
-      const fallbackModes = ["math_fight", "drag_puzzle", "poem_chain", "ice_match"];
+      const fallbackModes = ["math_fight", "drag_puzzle", "poem_chain", "en_audio", "ice_match"];
       let guard = 0;
-      while (chosen.length < 4 && guard < 20) {
+      while (chosen.length < 4 && guard < 24) {
         const m = fallbackModes[guard % fallbackModes.length];
         const candidates = this.pickQuestionsForMode(m, opts.term || "all", 4);
         const fresh = candidates.find((c) => !usedIds.has(c.q.id));
@@ -2039,7 +2075,7 @@
       this.dom.quizTermBadge.textContent = isBoss ? "BOSS 战" : isPreview ? "下册预习" : "上册复习";
       this.dom.quizTermBadge.className = isBoss ? "quiz-badge boss" : isPreview ? "quiz-badge preview" : "quiz-badge";
 
-      this.dom.quizPrompt.textContent = q.prompt;
+      this.dom.quizPrompt.textContent = mode === "handwriting" ? `请用手指在田字格里认真描红「${q.ch}」字！` : q.prompt;
       this.dom.quizFeedback.className = "quiz-feedback";
       this.dom.quizFeedback.textContent = "";
       this.dom.btnQuizNext.classList.add("hidden");
@@ -2048,8 +2084,12 @@
       else if (mode === "drag_puzzle") this.renderDragPuzzle(q);
       else if (mode === "ice_match") this.renderIceMatch(q);
       else if (mode === "poem_chain") this.renderPoemChain(q);
+      else if (mode === "en_audio") this.renderEnglishAudio(q);
+      else if (mode === "handwriting") this.renderHandwriting(q);
 
-      if (q.speak) VoiceSpeaker.speak(q.speak);
+      if (mode === "en_audio" && q.speakEn) VoiceSpeaker.speakEn(q.speakEn);
+      else if (mode === "handwriting") VoiceSpeaker.speak(`一起写汉字${q.ch}，${q.structure}，笔顺是：${q.order}`);
+      else if (q.speak) VoiceSpeaker.speak(q.speak);
     },
 
     renderMathFight(q) {
@@ -2306,7 +2346,192 @@
       });
     },
 
-    handleQuestionCorrect(q) {
+    /* ---------- 微游戏 5：🇬🇧 听音学英语（纯正英文发音 + 自然拼读） ---------- */
+    renderEnglishAudio(q) {
+      this.dom.quizStage.innerHTML = `
+        <div class="en-card">
+          <div class="en-word-big">${q.word}</div>
+          <span class="en-phonics-pill">拼读：${q.phonics}</span>
+          <button type="button" class="en-play-btn" id="btn-en-replay">🔊 点击再听一遍英文</button>
+        </div>
+      `;
+      document.getElementById("btn-en-replay").addEventListener("click", () => {
+        VoiceSpeaker.speakEn(q.speakEn, true);
+      });
+
+      this.dom.quizChoices.className = "quiz-choices";
+      this.dom.quizChoices.innerHTML = "";
+
+      shuffle(q.choices).forEach((choice) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "choice-snowball";
+        btn.innerHTML = `<span style="font-size:1.75rem;">${choice.val}</span><span class="choice-sub">${choice.label}</span>`;
+        btn.addEventListener("click", () => {
+          if (this.session.solvedCurrent) return;
+          if (choice.val === q.answer) {
+            btn.classList.add("is-correct");
+            VoiceSpeaker.speakEn(q.speakEn, true);
+            this.handleQuestionCorrect(q, `Great! ${q.word} 就是「${q.zh}」！`);
+          } else {
+            this.session.combo = 0;
+            this.dom.comboPill.classList.add("hidden");
+            SoundFX.wrong();
+            StorageManager.recordAnswer(this.state, q.id, false);
+            btn.classList.remove("is-wrong");
+            void btn.offsetWidth;
+            btn.classList.add("is-wrong");
+            this.dom.quizFeedback.className = "quiz-feedback retry";
+            this.dom.quizFeedback.textContent = "再听一遍英文发音试试看～";
+            VoiceSpeaker.speakEn(q.speakEn, true);
+          }
+        });
+        this.dom.quizChoices.appendChild(btn);
+      });
+    },
+
+    /* ---------- 微游戏 6：✍️ 田字格/米字格手指描红练字（真 Canvas 触屏写字） ---------- */
+    renderHandwriting(q) {
+      this.dom.quizStage.innerHTML = `
+        <div class="hw-wrapper">
+          <div class="hw-meta-bar">
+            <span class="hw-pinyin-badge">${q.py}</span>
+            <span class="hw-info-tag">${q.structure}</span>
+            <span class="hw-info-tag">共 ${q.strokes} 画</span>
+          </div>
+          <div class="hw-order-tip">✍️ 笔顺：${q.order}</div>
+          <div class="hw-canvas-box">
+            <canvas id="hw-canvas" class="hw-canvas" width="452" height="452"></canvas>
+          </div>
+        </div>
+      `;
+
+      this.dom.quizChoices.className = "quiz-choices single-col";
+      this.dom.quizChoices.innerHTML = `
+        <div class="hw-toolbar">
+          <button type="button" class="ink-dot active" data-ink="#1d2d44" style="background:#1d2d44" aria-label="墨黑"></button>
+          <button type="button" class="ink-dot" data-ink="#1e6bd6" style="background:#1e6bd6" aria-label="蓝墨"></button>
+          <button type="button" class="ink-dot" data-ink="#d63345" style="background:#d63345" aria-label="朱红"></button>
+          <button type="button" class="hw-clear-btn" id="btn-hw-clear">🧹 重写</button>
+          <button type="button" class="hw-submit-btn" id="btn-hw-submit">✨ 写好交卷！</button>
+        </div>
+      `;
+
+      const canvas = document.getElementById("hw-canvas");
+      const ctx = canvas.getContext("2d");
+      let inkColor = "#1d2d44";
+      let drawing = false;
+      let lastPt = null;
+      let totalDist = 0;
+
+      const drawGuide = () => {
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        // 纸张底色
+        ctx.fillStyle = "#fffdf7";
+        ctx.fillRect(0, 0, w, h);
+
+        // 红线米字格
+        ctx.save();
+        ctx.strokeStyle = "rgba(217, 83, 79, 0.36)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h);
+        ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2);
+        ctx.moveTo(0, 0); ctx.lineTo(w, h);
+        ctx.moveTo(w, 0); ctx.lineTo(0, h);
+        ctx.stroke();
+        ctx.restore();
+
+        // 淡色描红字帖轮廓
+        ctx.save();
+        ctx.fillStyle = "rgba(217, 83, 79, 0.19)";
+        ctx.font = 'bold 310px "KaiTi", "STKaiti", "Songti SC", "PingFang SC", serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(q.ch, w / 2, h / 2 + 12);
+        ctx.restore();
+      };
+
+      drawGuide();
+
+      const getPos = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+          y: ((e.clientY - rect.top) / rect.height) * canvas.height
+        };
+      };
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (this.session.solvedCurrent) return;
+        e.preventDefault();
+        canvas.setPointerCapture(e.pointerId);
+        drawing = true;
+        lastPt = getPos(e);
+        ctx.fillStyle = inkColor;
+        ctx.beginPath();
+        ctx.arc(lastPt.x, lastPt.y, 11, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        if (!drawing || this.session.solvedCurrent) return;
+        e.preventDefault();
+        const pt = getPos(e);
+        const dist = Math.hypot(pt.x - lastPt.x, pt.y - lastPt.y);
+        totalDist += dist;
+        ctx.save();
+        ctx.strokeStyle = inkColor;
+        ctx.lineWidth = 22;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(lastPt.x, lastPt.y);
+        ctx.lineTo(pt.x, pt.y);
+        ctx.stroke();
+        ctx.restore();
+        lastPt = pt;
+      });
+
+      const stopDraw = () => { drawing = false; lastPt = null; };
+      canvas.addEventListener("pointerup", stopDraw);
+      canvas.addEventListener("pointercancel", stopDraw);
+
+      document.querySelectorAll(".ink-dot").forEach((dot) => {
+        dot.addEventListener("click", () => {
+          SoundFX.tap();
+          inkColor = dot.dataset.ink;
+          document.querySelectorAll(".ink-dot").forEach((d) => d.classList.toggle("active", d === dot));
+        });
+      });
+
+      document.getElementById("btn-hw-clear").addEventListener("click", () => {
+        SoundFX.tap();
+        totalDist = 0;
+        drawGuide();
+        this.dom.quizFeedback.textContent = "";
+      });
+
+      document.getElementById("btn-hw-submit").addEventListener("click", () => {
+        if (this.session.solvedCurrent) return;
+        if (totalDist < 65) {
+          SoundFX.wrong();
+          this.dom.quizFeedback.className = "quiz-feedback retry";
+          this.dom.quizFeedback.textContent = `先用手指把田字格里的「${q.ch}」字认真描一遍再交卷哦～`;
+          return;
+        }
+        this.state.stats.writtenChars = (this.state.stats.writtenChars || 0) + 1;
+        StorageManager.save(this.state);
+        VoiceSpeaker.speak(`太棒了！${q.ch}字写得真工整！`);
+        this.handleQuestionCorrect(q, `✍️「${q.ch}」字描红真工整！`);
+      });
+    },
+
+    handleQuestionCorrect(q, customPrefix = "") {
       this.session.solvedCurrent = true;
       this.session.combo += 1;
       const comboBonus = this.session.combo >= 2 ? 1 : 0;
@@ -2322,7 +2547,7 @@
       StorageManager.recordAnswer(this.state, q.id, true, earned);
       const { newlyLit } = StorageManager.lightUpNextPart(this.state);
       this.renderHeader();
-      if (newlyLit) this.renderRocketBase(null, newlyLit.id);
+      if (newlyLit) this.renderRocketBase();
 
       if (this.session.type === "boss") {
         this.session.bossHp = Math.max(0, this.session.bossHp - 1);
@@ -2337,7 +2562,8 @@
       }
 
       this.dom.quizFeedback.className = "quiz-feedback success";
-      this.dom.quizFeedback.textContent = `🎉 太棒啦！+${earned} ❄️ 雪花币！${newlyLit ? ` 点亮雪人「${newlyLit.name}」✨` : ""}`;
+      const prefix = customPrefix || "🎉 太棒啦！";
+      this.dom.quizFeedback.textContent = `${prefix} +${earned} ❄️ 雪花币！${newlyLit ? ` 点亮雪人「${newlyLit.name}」✨` : ""}`;
       this.dom.btnQuizNext.textContent = this.session.index + 1 >= this.session.items.length ? "领取任务奖励 🏆" : "下一题 →";
       this.dom.btnQuizNext.classList.remove("hidden");
     },
@@ -2350,6 +2576,9 @@
       }
 
       let dayRes = { justClearedDay: false, plan: null };
+      if (this.session.mode === "en_audio") {
+        this.state.stats.englishDone = (this.state.stats.englishDone || 0) + 1;
+      }
       if (this.session.type === "boss") {
         this.state.stats.bossWins += 1;
         this.state.gachaTickets += 1;
