@@ -1,13 +1,13 @@
 /**
- * 点亮小雪人 2.0 · 冰雪王国寒假大冒险 (app.js)
+ * 点亮小雪人 2.0 · 每日45分钟计划 & 冰雪航天基地 (app.js)
  * ------------------------------------------------------------------
  * 1. 音效合成 (SoundFX) 与 iOS 中文语音读题 (VoiceSpeaker)
- * 2. 本地存储底座 (StorageManager，兼容迁移 v1 数据)
+ * 2. 本地存储底座 (StorageManager，完全兼容迁移旧进度)
  * 3. 45分钟每日计时 + 每15分钟护眼提醒
- * 4. 21天寒假探险地图 + 错题打雪怪 BOSS 战
+ * 4. 每日45分钟3节任务清单 + 21天寒假探险地图 + 错题雪怪 BOSS 战
  * 5. 4大触屏微游戏引擎（打雪仗 / 手指拖拽拼图 / 冰雪连连看 / 古诗糖葫芦）
  * 6. VisualLearning.Skill 动画图解小课堂（分章节演播 + 交互探索器 + 点击气泡）
- * 7. 冰雪小镇建造 + 雪人换装商店 + 盲盒扭蛋机
+ * 7. 冰雪航天基地（造火箭6部件 + 3-2-1发射登5大星球 + 8枚荣誉勋章 + 寒假荣誉奖状 + 扭蛋换装）
  * 8. 魔法雪灵宠物 4 阶段进化系统
  */
 
@@ -71,6 +71,9 @@
       this.playTone(987.77, 0.16, "sine", 0.16, 0.15);
       this.playTone(1174.66, 0.32, "triangle", 0.24, 0.16);
     },
+    countdownBeep(high = false) {
+      this.playTone(high ? 980 : 520, high ? 0.35 : 0.15, "triangle", 0, 0.16);
+    },
     evolve() {
       [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, idx) => {
         this.playTone(f, 0.2, "triangle", idx * 0.09, 0.15);
@@ -92,9 +95,7 @@
         utter.rate = 0.94;
         utter.pitch = 1.08;
         window.speechSynthesis.speak(utter);
-      } catch (err) {
-        // 某些受限环境不支持 TTS，静默降级
-      }
+      } catch (err) {}
     },
 
     stop() {
@@ -132,10 +133,10 @@
     createDefaultState() {
       const today = this.getTodayKey();
       return {
-        version: 2,
-        snowCoins: 6, // 新手见面礼 6 朵雪花币，方便孩子体验喂雪灵或攒装扮
+        version: 3,
+        snowCoins: 8, // 见面礼 8 ❄️，够孩子立刻造第一块「冰雪发射台」体验造火箭！
         totalSnowflakes: 0,
-        gachaTickets: 1, // 送 1 张免费扭蛋券体验盲盒乐趣
+        gachaTickets: 1,
         checkInDates: [],
         dailyHistory: { [today]: this.createEmptyDayRecord() },
         snowman: {
@@ -144,12 +145,21 @@
           equippedHat: "hat_default",
           equippedWear: "wear_default"
         },
-        town: {
-          ownedItems: ["hat_default", "wear_default"],
-          placedTownItems: []
+        rocket: {
+          builtParts: [],
+          launchedPlanets: [],
+          equippedPaint: "paint_classic"
+        },
+        wardrobe: {
+          ownedItems: ["hat_default", "wear_default", "paint_classic"]
         },
         adventure: {
-          clearedDays: []
+          clearedDays: [],
+          dailyProgress: {}, // { "1": ["t1_visual", "t2_math"] }
+          selectedDay: 1
+        },
+        stats: {
+          bossWins: 0
         },
         wrongIds: [],
         pet: {
@@ -172,15 +182,27 @@
         const raw = window.localStorage.getItem(this.STORAGE_KEY);
         if (raw) {
           const p = JSON.parse(raw);
+          const mergedOwned = Array.from(new Set([
+            ...fallback.wardrobe.ownedItems,
+            ...(Array.isArray(p.wardrobe?.ownedItems) ? p.wardrobe.ownedItems : []),
+            ...(Array.isArray(p.town?.ownedItems) ? p.town.ownedItems : [])
+          ]));
           const merged = {
             ...fallback,
             ...p,
             snowman: { ...fallback.snowman, ...(p.snowman || {}), litParts: Array.isArray(p.snowman?.litParts) ? p.snowman.litParts : [] },
-            town: {
-              ownedItems: Array.isArray(p.town?.ownedItems) ? p.town.ownedItems : fallback.town.ownedItems,
-              placedTownItems: Array.isArray(p.town?.placedTownItems) ? p.town.placedTownItems : []
+            rocket: {
+              builtParts: Array.isArray(p.rocket?.builtParts) ? p.rocket.builtParts : [],
+              launchedPlanets: Array.isArray(p.rocket?.launchedPlanets) ? p.rocket.launchedPlanets : [],
+              equippedPaint: p.rocket?.equippedPaint || "paint_classic"
             },
-            adventure: { clearedDays: Array.isArray(p.adventure?.clearedDays) ? p.adventure.clearedDays : [] },
+            wardrobe: { ownedItems: mergedOwned },
+            adventure: {
+              clearedDays: Array.isArray(p.adventure?.clearedDays) ? p.adventure.clearedDays : [],
+              dailyProgress: p.adventure?.dailyProgress && typeof p.adventure.dailyProgress === "object" ? p.adventure.dailyProgress : {},
+              selectedDay: Number(p.adventure?.selectedDay || 1)
+            },
+            stats: { bossWins: Number(p.stats?.bossWins || 0) },
             wrongIds: Array.isArray(p.wrongIds) ? p.wrongIds : [],
             pet: { ...fallback.pet, ...(p.pet || {}) },
             visualCompleted: Array.isArray(p.visualCompleted) ? p.visualCompleted : [],
@@ -192,15 +214,13 @@
           return merged;
         }
 
-        // 平滑迁移 v1 旧进度，不丢失孩子之前收集的雪花和点亮部位
         const legacyRaw = window.localStorage.getItem(this.LEGACY_KEY);
         if (legacyRaw) {
           const old = JSON.parse(legacyRaw);
           fallback.totalSnowflakes = Number(old.totalSnowflakes || 0);
-          fallback.snowCoins = Math.max(6, fallback.totalSnowflakes);
+          fallback.snowCoins = Math.max(8, fallback.totalSnowflakes);
           fallback.checkInDates = Array.isArray(old.checkInDates) ? old.checkInDates : [];
           if (old.snowman?.litParts) fallback.snowman.litParts = old.snowman.litParts;
-          if (old.snowman?.completedSnowmen) fallback.snowman.completedSnowmen = old.snowman.completedSnowmen;
           this.save(fallback);
         }
         return fallback;
@@ -264,10 +284,7 @@
         state.totalSnowflakes += rewardCoins;
         rec.snowflakes += rewardCoins;
         state.pet.exp += 5;
-        // 错题答对后移出错题本
-        if (questionId) {
-          state.wrongIds = state.wrongIds.filter((id) => id !== questionId);
-        }
+        if (questionId) state.wrongIds = state.wrongIds.filter((id) => id !== questionId);
         this.recordCheckIn(state);
       } else if (questionId && !state.wrongIds.includes(questionId)) {
         state.wrongIds.push(questionId);
@@ -282,7 +299,7 @@
       const justFinishedAll = state.snowman.litParts.length === DATA.SNOWMAN_PARTS.length;
       if (justFinishedAll) {
         state.snowman.completedSnowmen += 1;
-        state.gachaTickets += 1; // 点亮一整只雪人再送 1 张扭蛋券！
+        state.gachaTickets += 1;
       }
       this.save(state);
       return { newlyLit: nextPart, justFinishedAll };
@@ -342,6 +359,11 @@
 
     currentLesson() {
       return DATA.VISUAL_LESSONS[this.lessonIndex];
+    },
+
+    loadLessonById(lessonId, autoSpeak = false) {
+      const idx = DATA.VISUAL_LESSONS.findIndex((l) => l.id === lessonId);
+      this.loadLesson(idx >= 0 ? idx : 0, autoSpeak);
     },
 
     loadLesson(idx, autoSpeak = false) {
@@ -422,17 +444,10 @@
     formatTemplate(str) {
       const lesson = this.currentLesson();
       if (lesson.explorerType !== "make_ten") return str;
-      const a = this.params.a;
-      const b = this.params.b;
+      const { a, b } = this.params;
       const need = 10 - a;
       const rem = b - need;
-      const sum = a + b;
-      return str
-        .replace(/\{a\}/g, a)
-        .replace(/\{b\}/g, b)
-        .replace(/\{need\}/g, need)
-        .replace(/\{rem\}/g, rem)
-        .replace(/\{sum\}/g, sum);
+      return str.replace(/\{a\}/g, a).replace(/\{b\}/g, b).replace(/\{need\}/g, need).replace(/\{rem\}/g, rem).replace(/\{sum\}/g, a + b);
     },
 
     renderFrame(speakNow = false) {
@@ -444,7 +459,6 @@
       document.getElementById("vl-simplification-text").textContent = `简化说明：${lesson.simplification}`;
       document.getElementById("vl-source-text").textContent = lesson.source;
 
-      // 章节按钮与进度条
       const chRow = document.getElementById("vl-chapters-row");
       chRow.className = `vl-chapters-row ${lesson.chapters.length === 3 ? "cols-3" : ""}`;
       chRow.innerHTML = lesson.chapters.map((c, idx) => `
@@ -464,17 +478,19 @@
       scrubber.value = String(this.chapterIndex);
 
       const claimed = this.app.state.visualCompleted.includes(lesson.id);
+      const hasPendingTask = Boolean(this.app.pendingVisualTask);
       const claimBtn = document.getElementById("btn-vl-claim");
-      claimBtn.textContent = claimed
-        ? "✅ 已学完本节图解（可随时回看或切换上面其他图解）"
-        : `✨ 我看懂啦！领取 +${lesson.reward} ❄️ 雪花币 & +${lesson.exp} 雪灵经验`;
+      if (hasPendingTask) {
+        claimBtn.textContent = `✅ 我看懂啦！完成今日图解任务（+${claimed ? 3 : lesson.reward} ❄️）`;
+      } else {
+        claimBtn.textContent = claimed
+          ? "✅ 已学完本节图解（可随时回看或切换其他图解）"
+          : `✨ 我看懂啦！领取 +${lesson.reward} ❄️ 雪花币 & +${lesson.exp} 雪灵经验`;
+      }
 
       document.getElementById("vl-tooltip").classList.add("hidden");
       this.renderSvg();
-
-      if (speakNow) {
-        VoiceSpeaker.speak(this.formatTemplate(chap.speak));
-      }
+      if (speakNow) VoiceSpeaker.speak(this.formatTemplate(chap.speak));
     },
 
     renderSvg() {
@@ -486,46 +502,30 @@
         const { a, b } = this.params;
         const need = 10 - a;
         const rem = b - need;
-        const step = this.chapterIndex; // 0:intro, 1:split, 2:move, 3:total
+        const step = this.chapterIndex;
 
-        // 绘制 10 格阵 (2行5列)
         let cells = "";
         for (let i = 0; i < 10; i++) {
-          const col = i % 5;
-          const row = Math.floor(i / 5);
-          const cx = 36 + col * 32;
-          const cy = 54 + row * 34;
+          const cx = 36 + (i % 5) * 32;
+          const cy = 54 + Math.floor(i / 5) * 34;
           const isBlue = i < a;
           const isMovedOrange = !isBlue && step >= 2;
           cells += `<rect x="${cx - 13}" y="${cy - 13}" width="26" height="26" rx="6" fill="${step >= 2 ? "#e8faf0" : "#ffffff"}" stroke="${step >= 2 ? "#2a9d6f" : "#9dc6ec"}" stroke-width="1.8" class="vl-clickable" data-tip="这是十格阵里的第 ${i + 1} 格，住满 10 格正好是 1 个十！" />`;
-          if (isBlue) {
-            cells += `<circle cx="${cx}" cy="${cy}" r="9" fill="#348fe2" class="vl-clickable" data-tip="左边原有的蓝雪球，一共 ${a} 颗！" />`;
-          } else if (isMovedOrange) {
-            cells += `<circle cx="${cx}" cy="${cy}" r="9" fill="#ff7a3d" class="vl-clickable" data-tip="从右边借过来凑十的橙雪球（共借了 ${need} 颗）！" />`;
-          } else {
-            cells += `<circle cx="${cx}" cy="${cy}" r="5" fill="none" stroke="#ff7a3d" stroke-dasharray="3 2" stroke-width="1.6" class="vl-clickable" data-tip="十格阵还空着，一共缺 ${need} 颗就凑成 10！" />`;
-          }
+          if (isBlue) cells += `<circle cx="${cx}" cy="${cy}" r="9" fill="#348fe2" class="vl-clickable" data-tip="左边原有的蓝雪球，一共 ${a} 颗！" />`;
+          else if (isMovedOrange) cells += `<circle cx="${cx}" cy="${cy}" r="9" fill="#ff7a3d" class="vl-clickable" data-tip="从右边借过来凑十的橙雪球（共借了 ${need} 颗）！" />`;
+          else cells += `<circle cx="${cx}" cy="${cy}" r="5" fill="none" stroke="#ff7a3d" stroke-dasharray="3 2" stroke-width="1.6" class="vl-clickable" data-tip="十格阵还空着，一共缺 ${need} 颗就凑成 10！" />`;
         }
 
-        // 右侧剩余橙球
         let rightDots = "";
         const showRightCount = step >= 2 ? rem : b;
         for (let j = 0; j < showRightCount; j++) {
-          const col = j % 3;
-          const row = Math.floor(j / 3);
-          const rx = 228 + col * 28;
-          const ry = 54 + row * 34;
+          const rx = 228 + (j % 3) * 28;
+          const ry = 54 + Math.floor(j / 3) * 34;
           const isSplitTeam = step === 1 && j < need;
           rightDots += `<circle cx="${rx}" cy="${ry}" r="9.5" fill="${isSplitTeam ? "#ff9f1c" : "#ff7a3d"}" stroke="${isSplitTeam ? "#c75a00" : "none"}" stroke-width="2" class="vl-clickable" data-tip="${isSplitTeam ? `这 ${need} 颗准备飞过去帮忙凑十！` : `右边剩下的 ${rem} 颗橙雪球！`}" />`;
         }
 
-        const bannerText = step === 0
-          ? `${a} + ${b} = ?  （十格阵还差 ${need} 格满 10）`
-          : step === 1
-            ? `把 ${b} 拆成 ${need} 和 ${rem}`
-            : step === 2
-              ? `${a} + ${need} = 10，还剩 ${rem}`
-              : `10 + ${rem} = ${a + b}  🎉 答对啦！`;
+        const bannerText = step === 0 ? `${a} + ${b} = ? （十格阵差 ${need} 格满 10）` : step === 1 ? `把 ${b} 拆成 ${need} 和 ${rem}` : step === 2 ? `${a} + ${need} = 10，还剩 ${rem}` : `10 + ${rem} = ${a + b} 🎉`;
 
         svg = `
           <svg viewBox="0 0 320 160">
@@ -536,12 +536,11 @@
             <rect x="206" y="34" width="98" height="80" rx="12" fill="#fff7ef" stroke="#f7cfa6" stroke-width="2" />
             ${rightDots}
             <text x="255" y="132" text-anchor="middle" font-size="12" font-weight="800" fill="#b35c14">${step >= 2 ? `剩下 ${rem} 颗` : `右边 ${b} 颗`}</text>
-            ${step === 1 ? `<path d="M210,72 Q194,50 176,72" fill="none" stroke="#ff7a3d" stroke-width="2.5" marker-end="url(#arr)" />` : ""}
           </svg>
         `;
       } else if (lesson.explorerType === "shapes") {
         const mode = this.params.mode;
-        const step = this.chapterIndex; // 0:apart, 1:close, 2:merged
+        const step = this.chapterIndex;
         const gap = step === 0 ? 34 : step === 1 ? 10 : 0;
 
         if (mode === "square") {
@@ -550,22 +549,18 @@
               <g transform="translate(${-gap}, 0)" class="vl-clickable" data-tip="左上直角三角形：有 3 条边、3 个角，其中一个角是方方正正的直角！">
                 <polygon points="115,32 205,32 115,122" fill="#4fa8ff" stroke="#1e73c6" stroke-width="2.5" />
               </g>
-              <g transform="translate(${gap}, 0)" class="vl-clickable" data-tip="右下直角三角形：和蓝色三角形一模一样，斜边拼在一起就是正方形！">
+              <g transform="translate(${gap}, 0)" class="vl-clickable" data-tip="右下直角三角形：斜边对在一起就能拼成正方形！">
                 <polygon points="205,32 205,122 115,122" fill="${step === 2 ? "#2a9d6f" : "#ff9f1c"}" stroke="${step === 2 ? "#1b7853" : "#d46f00"}" stroke-width="2.5" />
               </g>
-              <text x="160" y="148" text-anchor="middle" font-size="13" font-weight="900" fill="#1d3247">
-                ${step === 2 ? "✨ 拼成了一个四边相等的正方形！" : "两个一样的直角三角形正在靠近..."}
-              </text>
+              <text x="160" y="148" text-anchor="middle" font-size="13" font-weight="900" fill="#1d3247">${step === 2 ? "✨ 拼成了一个四边相等的正方形！" : "两个一样的直角三角形正在靠近..."}</text>
             </svg>
           `;
         } else if (mode === "rect") {
           svg = `
             <svg viewBox="0 0 320 160">
               <rect x="${96 - gap}" y="42" width="64" height="64" rx="4" fill="#4fa8ff" stroke="#1e73c6" stroke-width="2.5" class="vl-clickable" data-tip="左边正方形：4条边一样长！" />
-              <rect x="${160 + gap}" y="42" width="64" height="64" rx="4" fill="${step === 2 ? "#2a9d6f" : "#ff9f1c"}" stroke="${step === 2 ? "#1b7853" : "#d46f00"}" stroke-width="2.5" class="vl-clickable" data-tip="右边正方形：和左边一样大，并排贴合变成长方形！" />
-              <text x="160" y="138" text-anchor="middle" font-size="13" font-weight="900" fill="#1d3247">
-                ${step === 2 ? "✨ 两个小正方形拼成了大长方形！" : "两个正方形并排对齐中..."}
-              </text>
+              <rect x="${160 + gap}" y="42" width="64" height="64" rx="4" fill="${step === 2 ? "#2a9d6f" : "#ff9f1c"}" stroke="${step === 2 ? "#1b7853" : "#d46f00"}" stroke-width="2.5" class="vl-clickable" data-tip="右边正方形：和左边并排贴合变成长方形！" />
+              <text x="160" y="138" text-anchor="middle" font-size="13" font-weight="900" fill="#1d3247">${step === 2 ? "✨ 两个小正方形拼成了大长方形！" : "两个正方形并排对齐中..."}</text>
             </svg>
           `;
         } else {
@@ -577,49 +572,27 @@
               <g transform="translate(0, ${lift})" class="vl-clickable" data-tip="三角形屋顶：尖尖的顶能挡住冬天的积雪！">
                 <polygon points="160,28 110,76 210,76" fill="#e84855" stroke="#b82c38" stroke-width="2.5" />
               </g>
-              <text x="160" y="150" text-anchor="middle" font-size="13" font-weight="900" fill="#1d3247">
-                ${step === 2 ? "✨ 三角形 + 长方形 = 温暖小雪屋！" : "把三角形屋顶慢慢放下来..."}
-              </text>
+              <text x="160" y="150" text-anchor="middle" font-size="13" font-weight="900" fill="#1d3247">${step === 2 ? "✨ 三角形 + 长方形 = 温暖小雪屋！" : "把三角形屋顶慢慢放下来..."}</text>
             </svg>
           `;
         }
       } else {
-        // snowflake explorer
         const temp = this.params.temp;
         const step = this.chapterIndex;
         const isFreezing = temp <= 0;
         const isWarm = temp >= 10;
         const precipIcon = isFreezing ? "❄️" : isWarm ? "💧" : "🌨️";
-        const stateText = isFreezing
-          ? `${temp}°C（零下）：水汽结成六角形雪花！`
-          : isWarm
-            ? `${temp}°C（暖和）：高空太暖，会落下小雨滴！`
-            : `${temp}°C（微冷）：半雨半雪的雨夹雪！`;
+        const stateText = isFreezing ? `${temp}°C（零下）：水汽结成六角形雪花！` : isWarm ? `${temp}°C（暖和）：高空太暖，会落下小雨滴！` : `${temp}°C（微冷）：半雨半雪的雨夹雪！`;
 
         svg = `
           <svg viewBox="0 0 320 165">
             <rect x="0" y="0" width="320" height="165" rx="14" fill="${isFreezing ? "#e6f3ff" : "#eef8ff"}" />
             <circle cx="44" cy="36" r="18" fill="#ffd166" class="vl-clickable" data-tip="太阳公公把河水晒暖，让水变成水蒸气升上天空！" />
             <path d="M18,144 Q160,130 302,144 L302,165 L18,165 Z" fill="#63b3ed" opacity="0.7" class="vl-clickable" data-tip="这是小河里的液态水，水循环从这里出发！" />
-            ${step >= 0 ? `<text x="68" y="114" font-size="14" fill="#348fe2" class="vl-clickable" data-tip="水蒸气像隐形的小精灵一样往高空飞！">⬆️ 💨 水汽上升</text>` : ""}
-            ${step >= 1 ? `
-              <g class="vl-clickable" data-tip="水蒸气在高空遇冷抱团，变成松软的小云朵！">
-                <circle cx="176" cy="52" r="22" fill="#ffffff" stroke="#b9d7f5" stroke-width="2" />
-                <circle cx="204" cy="48" r="26" fill="#ffffff" stroke="#b9d7f5" stroke-width="2" />
-                <circle cx="234" cy="54" r="20" fill="#ffffff" stroke="#b9d7f5" stroke-width="2" />
-                <text x="205" y="55" text-anchor="middle" font-size="12" font-weight="900" fill="#1f6cb8">${temp}°C</text>
-              </g>
-            ` : ""}
-            ${step >= 2 ? `
-              <g class="vl-clickable" data-tip="${isFreezing ? "因为水分子的排列方式，天然雪花都是漂亮的六角形！" : "高于 0°C 时冰晶会融化成小水滴哦！"}">
-                <text x="282" y="58" text-anchor="middle" font-size="28">${precipIcon}</text>
-              </g>
-            ` : ""}
-            ${step >= 3 ? `
-              <text x="176" y="102" font-size="20">${precipIcon}</text>
-              <text x="210" y="116" font-size="22">${precipIcon}</text>
-              <text x="242" y="98" font-size="19">${precipIcon}</text>
-            ` : ""}
+            <text x="68" y="114" font-size="14" fill="#348fe2" class="vl-clickable" data-tip="水蒸气像隐形的小精灵一样往高空飞！">⬆️ 💨 水汽上升</text>
+            ${step >= 1 ? `<g class="vl-clickable" data-tip="水蒸气在高空遇冷抱团，变成松软的小云朵！"><circle cx="176" cy="52" r="22" fill="#ffffff" stroke="#b9d7f5" stroke-width="2" /><circle cx="204" cy="48" r="26" fill="#ffffff" stroke="#b9d7f5" stroke-width="2" /><circle cx="234" cy="54" r="20" fill="#ffffff" stroke="#b9d7f5" stroke-width="2" /><text x="205" y="55" text-anchor="middle" font-size="12" font-weight="900" fill="#1f6cb8">${temp}°C</text></g>` : ""}
+            ${step >= 2 ? `<text x="282" y="58" text-anchor="middle" font-size="28" class="vl-clickable" data-tip="${isFreezing ? "因为水分子的排列方式，天然雪花都是漂亮的六角形！" : "高于 0°C 时冰晶会融化成小水滴哦！"}">${precipIcon}</text>` : ""}
+            ${step >= 3 ? `<text x="176" y="102" font-size="20">${precipIcon}</text><text x="210" y="116" font-size="22">${precipIcon}</text><text x="242" y="98" font-size="19">${precipIcon}</text>` : ""}
             <text x="160" y="157" text-anchor="middle" font-size="12" font-weight="900" fill="#1d3247">${stateText}</text>
           </svg>
         `;
@@ -637,15 +610,11 @@
     },
 
     togglePlay() {
-      if (this.playing) {
-        this.stopPlay();
-      } else {
+      if (this.playing) this.stopPlay();
+      else {
         this.playing = true;
         document.getElementById("btn-vl-play").textContent = "⏸ 暂停动画";
-        const lesson = this.currentLesson();
-        if (this.chapterIndex >= lesson.chapters.length - 1) {
-          this.chapterIndex = 0;
-        }
+        if (this.chapterIndex >= this.currentLesson().chapters.length - 1) this.chapterIndex = 0;
         this.renderFrame(true);
         this.scheduleNext();
       }
@@ -656,8 +625,7 @@
       if (!this.playing) return;
       const delayMs = Math.round(3200 / this.speeds[this.speedIdx]);
       this.playTimer = setTimeout(() => {
-        const lesson = this.currentLesson();
-        if (this.chapterIndex + 1 < lesson.chapters.length) {
+        if (this.chapterIndex + 1 < this.currentLesson().chapters.length) {
           this.chapterIndex += 1;
           this.renderFrame(true);
           this.scheduleNext();
@@ -677,8 +645,7 @@
     stepBy(delta) {
       this.stopPlay();
       const lesson = this.currentLesson();
-      const next = Math.max(0, Math.min(lesson.chapters.length - 1, this.chapterIndex + delta));
-      this.chapterIndex = next;
+      this.chapterIndex = Math.max(0, Math.min(lesson.chapters.length - 1, this.chapterIndex + delta));
       this.renderFrame(true);
     },
 
@@ -695,11 +662,14 @@
     state: null,
     activeTab: "adventure",
     timerId: null,
+    launching: false,
+    pendingVisualTask: null, // { day, taskId }
     celebrationHandlers: { primary: null, secondary: null },
 
     session: {
-      type: "free", // 'free' | 'level' | 'boss'
-      levelDay: null,
+      type: "free",
+      day: null,
+      taskId: null,
       mode: null,
       items: [],
       index: 0,
@@ -734,7 +704,6 @@
         timerText: document.getElementById("study-timer-text"),
         goalFill: document.getElementById("daily-goal-fill"),
         goalHint: document.getElementById("daily-goal-hint"),
-        statSnowPill: document.getElementById("stat-snowflakes"),
         btnVoice: document.getElementById("btn-voice-toggle"),
         btnSound: document.getElementById("btn-sound-toggle"),
         btnParent: document.getElementById("btn-parent-modal"),
@@ -743,33 +712,50 @@
         tabPanels: {
           adventure: document.getElementById("panel-adventure"),
           visual: document.getElementById("panel-visual"),
-          town: document.getElementById("panel-town"),
+          rocket: document.getElementById("panel-rocket"),
           pet: document.getElementById("panel-pet")
         },
 
-        // Tab 1
+        // Tab 1 Daily Plan & Map
+        btnDayPrev: document.getElementById("btn-day-prev"),
+        btnDayNext: document.getElementById("btn-day-next"),
         heroZoneLabel: document.getElementById("hero-zone-label"),
         heroLevelTitle: document.getElementById("hero-level-title"),
-        heroLevelSub: document.getElementById("hero-level-sub"),
-        heroCtaReward: document.getElementById("hero-cta-reward"),
+        dayProgressText: document.getElementById("day-progress-text"),
+        dayChecklistFill: document.getElementById("day-checklist-fill"),
         wrongCountBadge: document.getElementById("wrong-count-badge"),
-        btnPlayCurrentDay: document.getElementById("btn-play-current-day"),
+        btnPlayNextTask: document.getElementById("btn-play-next-task"),
+        btnNextTaskLabel: document.getElementById("btn-next-task-label"),
+        heroCtaReward: document.getElementById("hero-cta-reward"),
+        dailyScheduleList: document.getElementById("daily-schedule-list"),
         btnWrongBoss: document.getElementById("btn-wrong-boss"),
         termTabs: Array.from(document.querySelectorAll(".term-tab")),
         mgCards: Array.from(document.querySelectorAll(".mg-card")),
         mapClearedCount: document.getElementById("map-cleared-count"),
         adventureMapList: document.getElementById("adventure-map-list"),
 
-        // Tab 3 Town
-        snowmanSvg: document.getElementById("snowman-svg"),
-        snowmanBadge: document.getElementById("snowman-badge"),
-        snowmanBubble: document.getElementById("snowman-bubble"),
+        // Tab 3 Rocket Base & Medals
+        rocketStageCard: document.getElementById("rocket-stage-card"),
+        rocketMissionBadge: document.getElementById("rocket-mission-badge"),
+        rocketPartsCount: document.getElementById("rocket-parts-count"),
+        rocketBubble: document.getElementById("rocket-bubble"),
+        planetsStrip: document.getElementById("planets-strip"),
+        rocketSceneSvg: document.getElementById("rocket-scene-svg"),
+        skyPlanetEmoji: document.getElementById("sky-planet-emoji"),
+        rocketShipGroup: document.getElementById("rocket-ship-group"),
+        rocketLaunchFlame: document.getElementById("rocket-launch-flame"),
+        launchCountdown: document.getElementById("launch-countdown"),
         sparkleBurst: document.getElementById("sparkle-burst"),
-        litCount: document.getElementById("lit-count"),
         partsStrip: document.getElementById("parts-strip"),
+        btnLaunchRocket: document.getElementById("btn-launch-rocket"),
+        launchTargetSub: document.getElementById("launch-target-sub"),
         btnOpenGacha: document.getElementById("btn-open-gacha"),
         gachaCostLabel: document.getElementById("gacha-cost-label"),
-        btnNewSnowman: document.getElementById("btn-new-snowman"),
+        btnOpenCert: document.getElementById("btn-open-cert"),
+        planetsDoneCount: document.getElementById("planets-done-count"),
+        rocketWorkshopGrid: document.getElementById("rocket-workshop-grid"),
+        medalsCount: document.getElementById("medals-count"),
+        medalsGrid: document.getElementById("medals-grid"),
         shopTabs: Array.from(document.querySelectorAll(".shop-tab")),
         shopGrid: document.getElementById("shop-grid"),
 
@@ -789,7 +775,7 @@
         petFormsGrid: document.getElementById("pet-forms-grid"),
         petRoadmap: document.getElementById("pet-roadmap"),
 
-        // Quiz Modal
+        // Modals
         quizModal: document.getElementById("quiz-modal"),
         btnQuizClose: document.getElementById("btn-quiz-close"),
         quizTermBadge: document.getElementById("quiz-term-badge"),
@@ -810,14 +796,19 @@
         btnQuizHint: document.getElementById("btn-quiz-hint"),
         btnQuizNext: document.getElementById("btn-quiz-next"),
 
-        // Gacha Modal
+        certModal: document.getElementById("cert-modal"),
+        certRankBadge: document.getElementById("cert-rank-badge"),
+        certBody: document.getElementById("cert-body"),
+        certStatsGrid: document.getElementById("cert-stats-grid"),
+        certMedalsRow: document.getElementById("cert-medals-row"),
+        btnCloseCert: document.getElementById("btn-close-cert"),
+
         gachaModal: document.getElementById("gacha-modal"),
         gachaCapsule: document.getElementById("gacha-capsule"),
         gachaResult: document.getElementById("gacha-result"),
         btnPullGacha: document.getElementById("btn-pull-gacha"),
         btnCloseGacha: document.getElementById("btn-close-gacha"),
 
-        // Celebration Modal
         celebrationModal: document.getElementById("celebration-modal"),
         celebrationIcon: document.getElementById("celebration-icon"),
         celebrationTitle: document.getElementById("celebration-title"),
@@ -825,7 +816,6 @@
         btnCelPrimary: document.getElementById("btn-celebration-primary"),
         btnCelSecondary: document.getElementById("btn-celebration-secondary"),
 
-        // Parent Modal
         parentModal: document.getElementById("parent-modal"),
         btnParentClose: document.getElementById("btn-parent-close"),
         pTotalSnow: document.getElementById("p-total-snow"),
@@ -878,7 +868,6 @@
     },
 
     bindEvents() {
-      // 底部 4 Tab 导航
       this.dom.navBtns.forEach((btn) => {
         btn.addEventListener("click", () => {
           SoundFX.tap();
@@ -886,7 +875,6 @@
         });
       });
 
-      // 语音 / 音效 / 家长中心
       this.dom.btnVoice.addEventListener("click", () => {
         this.state.settings.voiceEnabled = !this.state.settings.voiceEnabled;
         VoiceSpeaker.enabled = this.state.settings.voiceEnabled;
@@ -906,14 +894,13 @@
 
       this.dom.btnParent.addEventListener("click", () => { SoundFX.tap(); this.openParentModal(); });
       this.dom.btnParentClose.addEventListener("click", () => this.dom.parentModal.classList.add("hidden"));
-      this.dom.parentModal.addEventListener("click", (e) => {
-        if (e.target === this.dom.parentModal) this.dom.parentModal.classList.add("hidden");
-      });
+      this.dom.parentModal.addEventListener("click", (e) => { if (e.target === this.dom.parentModal) this.dom.parentModal.classList.add("hidden"); });
       this.dom.btnResetData.addEventListener("click", () => {
-        if (window.confirm("确定要清空所有本地学习进度、雪花币、小镇装扮和雪灵记录吗？")) {
+        if (window.confirm("确定要清空所有本地学习计划、雪花币、火箭星球、勋章和雪灵记录吗？")) {
           this.state = StorageManager.resetAll();
           SoundFX.enabled = this.state.settings.soundEnabled;
           VoiceSpeaker.enabled = this.state.settings.voiceEnabled;
+          this.pendingVisualTask = null;
           VisualLearningPlayer.renderTabs();
           VisualLearningPlayer.renderFrame(false);
           this.renderAll();
@@ -921,13 +908,33 @@
         }
       });
 
-      // TAB 1: 当前主线关卡 + 错题打雪怪 + 4大微游戏 + 学期筛选
-      this.dom.btnPlayCurrentDay.addEventListener("click", () => {
+      // TAB 1: 日期切换 + 一键开始下一项任务 + 错题打雪怪 + 自由微游戏
+      this.dom.btnDayPrev.addEventListener("click", () => {
         SoundFX.tap();
-        const nextLevel = this.getNextLevel();
-        this.startAdventureLevel(nextLevel);
+        const cur = this.getSelectedDay();
+        if (cur > 1) {
+          this.state.adventure.selectedDay = cur - 1;
+          StorageManager.save(this.state);
+          this.renderAdventure();
+        }
       });
-
+      this.dom.btnDayNext.addEventListener("click", () => {
+        SoundFX.tap();
+        const cur = this.getSelectedDay();
+        const maxUnlocked = this.getMaxUnlockedDay();
+        if (cur < maxUnlocked) {
+          this.state.adventure.selectedDay = cur + 1;
+          StorageManager.save(this.state);
+          this.renderAdventure();
+        }
+      });
+      this.dom.btnPlayNextTask.addEventListener("click", () => {
+        SoundFX.tap();
+        const plan = this.getDayPlan(this.getSelectedDay());
+        const doneIds = this.getDoneTasksForDay(plan.day);
+        const nextTask = plan.tasks.find((t) => !doneIds.includes(t.id)) || plan.tasks[0];
+        this.runDailyTask(plan, nextTask);
+      });
       this.dom.btnWrongBoss.addEventListener("click", () => {
         SoundFX.tap();
         this.startBossBattle({
@@ -936,10 +943,11 @@
           bossIcon: "👹",
           taunt: this.state.wrongIds.length > 0
             ? `哼哼！我抓走了你的 ${this.state.wrongIds.length} 道错题，答对就把它们抢回去！`
-            : "现在没有错题啦！来一场综合复习雪怪挑战吧！",
+            : "太棒啦，现在没有错题！来一场综合复习雪怪挑战吧！",
           term: this.state.settings.termFilter,
-          reward: 12,
-          levelDay: null
+          reward: 10,
+          day: null,
+          taskId: null
         });
       });
 
@@ -951,7 +959,6 @@
           this.renderAdventure();
         });
       });
-
       this.dom.mgCards.forEach((card) => {
         card.addEventListener("click", () => {
           SoundFX.tap();
@@ -959,7 +966,7 @@
         });
       });
 
-      // TAB 2: VisualLearning 控制器
+      // TAB 2: VisualLearning 播放器
       document.getElementById("btn-vl-speak").addEventListener("click", () => {
         const lesson = VisualLearningPlayer.currentLesson();
         const chap = lesson.chapters[VisualLearningPlayer.chapterIndex];
@@ -974,53 +981,13 @@
         VisualLearningPlayer.chapterIndex = Number(e.target.value);
         VisualLearningPlayer.renderFrame(false);
       });
-      document.getElementById("btn-vl-claim").addEventListener("click", () => {
-        const lesson = VisualLearningPlayer.currentLesson();
-        if (this.state.visualCompleted.includes(lesson.id)) {
-          SoundFX.tap();
-          this.openCelebration({
-            icon: "🎓",
-            title: "已经领过本课奖励啦",
-            desc: "你已经掌握了这节可视化图解，可以试试切换上方其他图解课，或去冒险关卡实战！",
-            primaryLabel: "去冒险实战",
-            onPrimary: () => this.switchTab("adventure")
-          });
-          return;
-        }
-        const prevStage = getPetStageInfo(this.state.pet.exp).stage;
-        this.state.visualCompleted.push(lesson.id);
-        this.state.pet.exp += lesson.exp;
-        StorageManager.awardCoins(this.state, lesson.reward, true);
-        const evolved = getPetStageInfo(this.state.pet.exp).stage > prevStage;
-        SoundFX.lightUp();
-        VisualLearningPlayer.renderTabs();
-        VisualLearningPlayer.renderFrame(false);
-        this.renderAll();
-        VoiceSpeaker.speak(`太棒了！你学会了${lesson.title}，获得${lesson.reward}朵雪花币！`);
-        this.openCelebration({
-          icon: evolved ? "✨🥚" : lesson.icon,
-          title: evolved ? "学完图解，小雪灵进化啦！" : "图解课堂完成！",
-          desc: `获得 +${lesson.reward} ❄️ 雪花币和 +${lesson.exp} 雪灵经验！快去看看雪人小镇或小雪灵吧！`,
-          primaryLabel: evolved ? "去看雪灵进化" : "继续探索图解",
-          onPrimary: () => { if (evolved) this.switchTab("pet"); }
-        });
-      });
+      document.getElementById("btn-vl-claim").addEventListener("click", () => this.claimVisualLesson());
 
-      // TAB 3: 雪人部位互动 + 商店筛选 + 扭蛋机 + 堆新雪人
-      DATA.SNOWMAN_PARTS.forEach((part) => {
-        const el = document.getElementById(`part-${part.id}`);
-        if (!el) return;
-        el.addEventListener("click", () => {
-          SoundFX.tap();
-          el.classList.remove("wiggle");
-          void el.offsetWidth;
-          el.classList.add("wiggle");
-          const isLit = this.state.snowman.litParts.includes(part.id);
-          const msg = isLit ? `「${part.name}」已经点亮啦！${part.praise}` : `答对闯关题目，就能点亮「${part.name}」哦！`;
-          this.showTownBubble(msg);
-          VoiceSpeaker.speak(msg);
-        });
-      });
+      // TAB 3: 航天基地 + 发射 + 奖状 + 扭蛋 + 商店
+      this.dom.btnLaunchRocket.addEventListener("click", () => this.launchRocket());
+      this.dom.btnOpenCert.addEventListener("click", () => { SoundFX.tap(); this.openCertModal(); });
+      this.dom.btnCloseCert.addEventListener("click", () => this.dom.certModal.classList.add("hidden"));
+      this.dom.certModal.addEventListener("click", (e) => { if (e.target === this.dom.certModal) this.dom.certModal.classList.add("hidden"); });
 
       this.dom.shopTabs.forEach((tab) => {
         tab.addEventListener("click", () => {
@@ -1030,25 +997,16 @@
           this.renderShop();
         });
       });
-
-      this.dom.btnNewSnowman.addEventListener("click", () => {
-        SoundFX.lightUp();
-        this.state.snowman.litParts = [];
-        StorageManager.save(this.state);
-        this.renderTown();
-        this.showTownBubble("新雪人准备好啦，去冒险赚雪花再次点亮它吧！");
-      });
-
       this.dom.btnOpenGacha.addEventListener("click", () => { SoundFX.tap(); this.openGachaModal(); });
       this.dom.btnCloseGacha.addEventListener("click", () => this.dom.gachaModal.classList.add("hidden"));
       this.dom.btnPullGacha.addEventListener("click", () => this.pullGacha());
 
-      // TAB 4: 雪灵摸头、喂雪花、听夸奖
+      // TAB 4: 雪灵
       this.dom.petStageWrap.addEventListener("click", () => this.interactWithPet());
       this.dom.btnFeedPet.addEventListener("click", () => this.feedPet());
       this.dom.btnPetTalk.addEventListener("click", () => this.interactWithPet(true));
 
-      // 答题弹窗按钮
+      // Quiz Modal
       this.dom.btnQuizClose.addEventListener("click", () => this.closeQuiz());
       this.dom.btnQuizSpeak.addEventListener("click", () => {
         const cur = this.session.items[this.session.index];
@@ -1062,12 +1020,9 @@
         this.dom.quizFeedback.textContent = `💡 ${cur.q.hint}`;
         VoiceSpeaker.speak(cur.q.hint);
       });
-      this.dom.btnQuizNext.addEventListener("click", () => {
-        SoundFX.tap();
-        this.advanceQuestion();
-      });
+      this.dom.btnQuizNext.addEventListener("click", () => { SoundFX.tap(); this.advanceQuestion(); });
 
-      // 庆祝弹窗按钮
+      // Celebration Modal
       this.dom.btnCelPrimary.addEventListener("click", () => {
         SoundFX.tap();
         this.dom.celebrationModal.classList.add("hidden");
@@ -1092,7 +1047,6 @@
         if (rec.studySeconds % 5 === 0) StorageManager.save(this.state);
         this.renderTimer(rec.studySeconds);
 
-        // 每满 15 分钟（第 15 分、第 30 分）温馨护眼提醒
         const completedBlocks = Math.floor(rec.studySeconds / DATA.EYE_REST_INTERVAL_SECONDS);
         if (completedBlocks > rec.eyeRestShown && rec.studySeconds < DATA.DAILY_GOAL_SECONDS) {
           rec.eyeRestShown = completedBlocks;
@@ -1103,23 +1057,23 @@
           this.openCelebration({
             icon: "👀🌿",
             title: `护眼小休息 · 已专注 ${mins} 分钟！`,
-            desc: "小勇士真棒！先离开屏幕远眺窗外 20 秒、眨眨眼睛，休息好再继续下一段 15 分钟探险哦～",
+            desc: "小勇士真棒！先离开屏幕远眺窗外 20 秒、眨眨眼睛，休息好再继续下一节任务哦～",
             primaryLabel: "休息好啦，继续学习！"
           });
         }
 
-        // 达成今日 45 分钟目标
         if (rec.studySeconds >= DATA.DAILY_GOAL_SECONDS && !rec.goal45Celebrated) {
           rec.goal45Celebrated = true;
           StorageManager.awardCoins(this.state, 10, true);
           this.renderHeader();
           SoundFX.evolve();
-          VoiceSpeaker.speak("太厉害了！你完成了今天45分钟的寒假学习目标，奖励10朵雪花币，快去休息玩耍吧！");
+          VoiceSpeaker.speak("太厉害了！你完成了今天45分钟的寒假学习目标，奖励10朵雪花币！");
           this.openCelebration({
             icon: "🏆❄️",
             title: "今日 45 分钟目标达成！",
-            desc: "奖励你 +10 ❄️ 努力雪花币！今天的学习任务圆满完成，记得好好放松和保护眼睛哦！",
-            primaryLabel: "收下奖励！"
+            desc: "奖励你 +10 ❄️ 雪花币！快去航天基地造火箭、看奖状，今天的学习圆满完成！",
+            primaryLabel: "去航天基地造火箭 🚀",
+            onPrimary: () => this.switchTab("rocket")
           });
         }
       }, 1000);
@@ -1130,12 +1084,13 @@
     },
 
     /* ========================================================================
-       全局视图渲染
+       全局渲染
        ======================================================================== */
     renderAll() {
       this.renderHeader();
       this.renderAdventure();
-      this.renderTown();
+      this.renderRocketBase();
+      this.renderMedals();
       this.renderShop();
       this.renderPet();
     },
@@ -1165,54 +1120,125 @@
       }
     },
 
-    /* -------------------- TAB 1: 21天冒险地图渲染 -------------------- */
-    getNextLevel() {
-      const cleared = new Set(this.state.adventure.clearedDays);
-      return DATA.ADVENTURE_LEVELS.find((l) => !cleared.has(l.day)) || DATA.ADVENTURE_LEVELS[DATA.ADVENTURE_LEVELS.length - 1];
+    /* ========================================================================
+       TAB 1: 每日 45 分钟 3 节任务清单 & 21 天进度地图
+       ======================================================================== */
+    getMaxUnlockedDay() {
+      return Math.min(DATA.ADVENTURE_LEVELS.length, this.state.adventure.clearedDays.length + 1);
+    },
+
+    getSelectedDay() {
+      const maxU = this.getMaxUnlockedDay();
+      let d = Number(this.state.adventure.selectedDay || 1);
+      if (d < 1) d = 1;
+      if (d > maxU) d = maxU;
+      return d;
+    },
+
+    getDayPlan(day) {
+      return DATA.ADVENTURE_LEVELS.find((l) => l.day === day) || DATA.ADVENTURE_LEVELS[0];
+    },
+
+    getDoneTasksForDay(day) {
+      const arr = this.state.adventure.dailyProgress[String(day)];
+      return Array.isArray(arr) ? arr : [];
     },
 
     renderAdventure() {
-      const clearedSet = new Set(this.state.adventure.clearedDays);
-      const nextLv = this.getNextLevel();
-      const filter = this.state.settings.termFilter;
+      const day = this.getSelectedDay();
+      const maxUnlocked = this.getMaxUnlockedDay();
+      const plan = this.getDayPlan(day);
+      const doneIds = this.getDoneTasksForDay(day);
+      const totalTasks = plan.tasks.length;
+      const doneCount = doneIds.length;
+      const isDayCleared = this.state.adventure.clearedDays.includes(day);
 
+      this.dom.btnDayPrev.disabled = day <= 1;
+      this.dom.btnDayNext.disabled = day >= maxUnlocked;
+      this.dom.heroZoneLabel.textContent = `第 ${plan.day} 天 · ${plan.zone} · ${plan.phase}`;
+      this.dom.heroLevelTitle.textContent = plan.title;
+      this.dom.dayProgressText.textContent = isDayCleared
+        ? `🌟 第 ${plan.day} 天已满星 (${doneCount}/${totalTasks})`
+        : `45分清单：已完成 ${doneCount} / ${totalTasks} 项`;
+      this.dom.dayChecklistFill.style.width = `${Math.round((doneCount / totalTasks) * 100)}%`;
       this.dom.wrongCountBadge.textContent = String(this.state.wrongIds.length);
-      this.dom.heroZoneLabel.textContent = `${nextLv.zone} · 第 ${nextLv.day} 天`;
-      this.dom.heroLevelTitle.textContent = `第 ${nextLv.day} 关：${nextLv.title}`;
-      this.dom.heroLevelSub.textContent = nextLv.boss
-        ? `BOSS 挑战！优先抽出错题和重点，打败${nextLv.bossName}赢大宝箱和免费扭蛋券！`
-        : "4种触屏小游戏轮番上阵，每答对一题点亮雪人、赚雪花币、喂大雪灵！";
-      this.dom.heroCtaReward.textContent = nextLv.boss
-        ? `打败 BOSS 奖励：+${nextLv.reward} ❄️ 雪花币 + 1 张扭蛋券`
-        : `通关奖励：+${nextLv.reward} ❄️ 雪花币 & 点亮雪人部位`;
 
+      const nextTask = plan.tasks.find((t) => !doneIds.includes(t.id));
+      if (nextTask) {
+        const idxNum = plan.tasks.findIndex((t) => t.id === nextTask.id) + 1;
+        this.dom.btnNextTaskLabel.textContent = `🚀 开始第 ${idxNum} 项：${nextTask.title}`;
+        this.dom.heroCtaReward.textContent = `全部 5 项完成获满星大礼包：+${plan.reward} ❄️ + 1 张扭蛋券`;
+      } else {
+        this.dom.btnNextTaskLabel.textContent = `🌟 第 ${plan.day} 天已满星！去航天基地造火箭`;
+        this.dom.heroCtaReward.textContent = day < 21 ? "点击右上角 ▶ 可开启下一天，或重玩任意任务" : "恭喜完成全部 21 天寒假计划！";
+      }
+
+      // 按 3 个 15 分钟小节分组渲染 5 项具体任务
+      const sections = [1, 2, 3];
+      this.dom.dailyScheduleList.innerHTML = sections.map((secNum) => {
+        const secTasks = plan.tasks.filter((t) => t.section === secNum);
+        const secDone = secTasks.filter((t) => doneIds.includes(t.id)).length;
+        const headerTitle = secTasks[0].sectionTitle;
+        return `
+          <div class="schedule-section-group">
+            <div class="schedule-sec-header">
+              <span>${headerTitle}</span>
+              <span>${secDone === secTasks.length ? "✅ 本节完成" : `${secDone}/${secTasks.length}`}</span>
+            </div>
+            ${secTasks.map((task) => {
+              const done = doneIds.includes(task.id);
+              const isNext = nextTask && nextTask.id === task.id;
+              return `
+                <button type="button" class="schedule-task-item ${done ? "is-done" : ""} ${isNext ? "is-next" : ""}" data-task-id="${task.id}">
+                  <span class="st-icon">${done ? "✅" : task.icon}</span>
+                  <div class="st-body">
+                    <div class="st-title-row">
+                      <span class="st-title">${task.title}</span>
+                      <span class="st-min">${task.minutes}分</span>
+                    </div>
+                    <span class="st-sub">${task.sub}</span>
+                  </div>
+                  <span class="st-status">${done ? "已完成" : isNext ? "去完成 →" : "开始"}</span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        `;
+      }).join("");
+
+      this.dom.dailyScheduleList.querySelectorAll(".schedule-task-item").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          SoundFX.tap();
+          const task = plan.tasks.find((t) => t.id === btn.dataset.taskId);
+          if (task) this.runDailyTask(plan, task);
+        });
+      });
+
+      // 自由练习学期筛选
+      const filter = this.state.settings.termFilter;
       this.dom.termTabs.forEach((tab) => {
         const active = tab.dataset.term === filter;
         tab.classList.toggle("active", active);
         tab.setAttribute("aria-selected", String(active));
       });
 
+      // 21 天总览地图
+      const clearedSet = new Set(this.state.adventure.clearedDays);
       this.dom.mapClearedCount.textContent = String(clearedSet.size);
-      const maxUnlockedDay = clearedSet.size + 1;
-
       this.dom.adventureMapList.innerHTML = DATA.ADVENTURE_LEVELS.map((lv) => {
         const isCleared = clearedSet.has(lv.day);
-        const isCurrent = lv.day === nextLv.day && !isCleared;
-        const isLocked = lv.day > maxUnlockedDay;
-        const modeLabel = lv.boss ? "BOSS 战" : lv.mode === "math_fight" ? "打雪仗" : lv.mode === "drag_puzzle" ? "拖拽拼图" : lv.mode === "ice_match" ? "连连看" : "古诗接龙";
-        const termLabel = lv.term === "g1s1" ? "上册复习" : lv.term === "g1s2" ? "下册预习" : "综合挑战";
-
+        const isSelected = lv.day === day;
+        const isLocked = lv.day > maxUnlocked;
+        const lvDone = this.getDoneTasksForDay(lv.day).length;
         return `
-          <button type="button" class="map-node ${isCleared ? "is-cleared" : ""} ${isCurrent ? "is-current" : ""} ${lv.boss ? "is-boss" : ""} ${isLocked ? "is-locked" : ""}" data-day="${lv.day}" ${isLocked ? "disabled" : ""}>
+          <button type="button" class="map-node ${isCleared ? "is-cleared" : ""} ${isSelected ? "is-current" : ""} ${lv.boss ? "is-boss" : ""} ${isLocked ? "is-locked" : ""}" data-day="${lv.day}" ${isLocked ? "disabled" : ""}>
             <div class="map-badge-circle">${lv.icon}</div>
             <div class="map-node-body">
-              <div class="map-node-top">
-                <span class="map-day-tag">第 ${lv.day} 天 · ${lv.zone}</span>
-              </div>
+              <div class="map-node-top"><span class="map-day-tag">第 ${lv.day} 天 · ${lv.zone} · ${lv.phase}</span></div>
               <span class="map-node-title">${lv.title}</span>
-              <span class="map-node-meta">${modeLabel} · ${termLabel} · 奖励 +${lv.reward}❄️</span>
+              <span class="map-node-meta">3节共45分钟 · 已完成 ${lvDone}/5 项 · 满星 +${lv.reward}❄️</span>
             </div>
-            <span class="map-node-status">${isCleared ? "已通关 ✓" : isCurrent ? "开始" : "🔒"}</span>
+            <span class="map-node-status">${isCleared ? "满星 ✓" : isSelected ? "查看中" : isLocked ? "🔒" : "去规划"}</span>
           </button>
         `;
       }).join("");
@@ -1220,28 +1246,214 @@
       this.dom.adventureMapList.querySelectorAll(".map-node:not(:disabled)").forEach((btn) => {
         btn.addEventListener("click", () => {
           SoundFX.tap();
-          const lv = DATA.ADVENTURE_LEVELS.find((item) => item.day === Number(btn.dataset.day));
-          if (lv) this.startAdventureLevel(lv);
+          this.state.adventure.selectedDay = Number(btn.dataset.day);
+          StorageManager.save(this.state);
+          this.renderAdventure();
+          window.scrollTo({ top: 0, behavior: "smooth" });
         });
       });
     },
 
-    /* -------------------- TAB 3: 冰雪小镇 + 换装 + 商店 + 扭蛋 -------------------- */
-    renderTown(justLitPartId = null) {
-      const litParts = this.state.snowman.litParts;
-      const allLit = litParts.length >= DATA.SNOWMAN_PARTS.length;
-      this.dom.litCount.textContent = String(litParts.length);
-      const num = this.state.snowman.completedSnowmen + (allLit ? 0 : 1);
-      this.dom.snowmanBadge.textContent = allLit ? `🌟 第 ${num} 个满星雪人` : `第 ${num} 个小雪人`;
+    runDailyTask(plan, task) {
+      if (task.kind === "visual") {
+        this.pendingVisualTask = { day: plan.day, taskId: task.id };
+        VisualLearningPlayer.loadLessonById(task.lessonId, false);
+        this.switchTab("visual");
+        return;
+      }
+      if (task.kind === "boss") {
+        this.startBossBattle({
+          title: `第 ${plan.day} 天 · ${task.bossName}`,
+          bossName: task.bossName,
+          bossIcon: task.isMajorBoss ? "👹" : "👾",
+          taunt: plan.bossTaunt,
+          term: task.term,
+          reward: task.isMajorBoss ? 14 : 8,
+          day: plan.day,
+          taskId: task.id
+        });
+        return;
+      }
+      // kind === 'quiz'
+      const items = this.pickQuestionsForMode(task.mode, task.term, task.count || 3, task.preferredId);
+      this.launchQuizSession({
+        type: "daily_task",
+        day: plan.day,
+        taskId: task.id,
+        mode: task.mode,
+        title: task.title,
+        items,
+        rewardBonus: 4
+      });
+    },
 
-      // 8 部位点亮状态
+    completeDailyTask(day, taskId) {
+      if (!day || !taskId) return { justClearedDay: false, plan: null };
+      const key = String(day);
+      if (!Array.isArray(this.state.adventure.dailyProgress[key])) {
+        this.state.adventure.dailyProgress[key] = [];
+      }
+      if (!this.state.adventure.dailyProgress[key].includes(taskId)) {
+        this.state.adventure.dailyProgress[key].push(taskId);
+      }
+
+      const plan = this.getDayPlan(day);
+      let justClearedDay = false;
+      if (this.state.adventure.dailyProgress[key].length >= plan.tasks.length) {
+        if (!this.state.adventure.clearedDays.includes(day)) {
+          this.state.adventure.clearedDays.push(day);
+          this.state.adventure.clearedDays.sort((a, b) => a - b);
+          this.state.gachaTickets += 1;
+          this.state.pet.exp += 20;
+          StorageManager.awardCoins(this.state, plan.reward, true);
+          if (day < DATA.ADVENTURE_LEVELS.length) {
+            this.state.adventure.selectedDay = day + 1;
+          }
+          justClearedDay = true;
+        }
+      }
+      StorageManager.save(this.state);
+      return { justClearedDay, plan };
+    },
+
+    claimVisualLesson() {
+      const lesson = VisualLearningPlayer.currentLesson();
+      const alreadyLearned = this.state.visualCompleted.includes(lesson.id);
+      const pending = this.pendingVisualTask;
+      this.pendingVisualTask = null;
+
+      let coinsAwarded = 0;
+      if (!alreadyLearned) {
+        this.state.visualCompleted.push(lesson.id);
+        this.state.pet.exp += lesson.exp;
+        coinsAwarded = lesson.reward;
+        StorageManager.awardCoins(this.state, lesson.reward, true);
+      } else if (pending) {
+        coinsAwarded = 3;
+        StorageManager.awardCoins(this.state, 3, true);
+      }
+
+      let dayRes = { justClearedDay: false, plan: null };
+      if (pending) {
+        dayRes = this.completeDailyTask(pending.day, pending.taskId);
+      }
+
+      SoundFX.lightUp();
+      VisualLearningPlayer.renderTabs();
+      VisualLearningPlayer.renderFrame(false);
+      this.renderAll();
+
+      if (dayRes.justClearedDay && dayRes.plan) {
+        this.showDayClearedCelebration(dayRes.plan);
+        return;
+      }
+
+      if (pending) {
+        VoiceSpeaker.speak(`太棒了！图解微课完成，获得${coinsAwarded}朵雪花币！`);
+        this.openCelebration({
+          icon: lesson.icon,
+          title: "第 1 项图解任务完成！",
+          desc: `获得 +${coinsAwarded} ❄️ 雪花币！回到「计划」继续下一项任务吧！`,
+          primaryLabel: "回今日计划继续下一项",
+          onPrimary: () => this.switchTab("adventure")
+        });
+      } else if (!alreadyLearned) {
+        VoiceSpeaker.speak(`太棒了！学会了${lesson.title}，获得${coinsAwarded}朵雪花币！`);
+        this.openCelebration({
+          icon: lesson.icon,
+          title: "图解小课堂完成！",
+          desc: `获得 +${coinsAwarded} ❄️ 雪花币和 +${lesson.exp} 雪灵经验，快去航天基地造火箭吧！`,
+          primaryLabel: "去航天基地 🚀",
+          onPrimary: () => this.switchTab("rocket"),
+          secondaryLabel: "留在这里看其他图解"
+        });
+      } else {
+        this.openCelebration({
+          icon: "🎓",
+          title: "温故而知新！",
+          desc: "这节图解课奖励已经领过啦，可以切换上方其他图解，或去「计划」做今天的新任务！",
+          primaryLabel: "去今日计划",
+          onPrimary: () => this.switchTab("adventure")
+        });
+      }
+    },
+
+    showDayClearedCelebration(plan) {
+      SoundFX.evolve();
+      VoiceSpeaker.speak(`恭喜你！完成了第${plan.day}天全部45分钟学习任务，获得满星大礼包和一张免费扭蛋券！`);
+      this.openCelebration({
+        icon: "🌟🚀",
+        title: `第 ${plan.day} 天 45 分钟任务满星通关！`,
+        desc: `大礼包已发放：+${plan.reward} ❄️ 雪花币 + 1 张免费扭蛋券 🎟️ + 20 雪灵经验！快去航天基地造大火箭登星球吧！`,
+        primaryLabel: "去航天基地造火箭 🚀",
+        onPrimary: () => this.switchTab("rocket"),
+        secondaryLabel: "留在计划页"
+      });
+    },
+
+    /* ========================================================================
+       TAB 3: 🚀 冰雪航天基地（造火箭登星球 + 8枚勋章 + 寒假荣誉奖状）
+       ======================================================================== */
+    getCurrentTargetPlanet() {
+      const done = new Set(this.state.rocket.launchedPlanets);
+      return DATA.PLANETS.find((p) => !done.has(p.id)) || DATA.PLANETS[DATA.PLANETS.length - 1];
+    },
+
+    renderRocketBase(justBuiltPartId = null, justLitSnowmanId = null) {
+      const built = this.state.rocket.builtParts;
+      const conquered = new Set(this.state.rocket.launchedPlanets);
+      const targetPlanet = this.getCurrentTargetPlanet();
+      const readyToLaunch = built.length >= DATA.ROCKET_PARTS.length;
+
+      this.dom.rocketPartsCount.textContent = String(built.length);
+      this.dom.planetsDoneCount.textContent = String(conquered.size);
+      this.dom.rocketMissionBadge.textContent = conquered.size >= DATA.PLANETS.length
+        ? "👑 全星系征服"
+        : `目标：${targetPlanet.name}`;
+      this.dom.skyPlanetEmoji.textContent = targetPlanet.emoji;
+
+      // 应用火箭涂装 class
+      this.dom.rocketSceneSvg.classList.remove("paint-classic", "paint-aurora", "paint-gold");
+      this.dom.rocketSceneSvg.classList.add(this.state.rocket.equippedPaint || "paint_classic");
+      // 修正 class 名匹配 style.css (.paint-aurora / .paint-gold)
+      const paintKey = (this.state.rocket.equippedPaint || "paint_classic").replace("_", "-");
+      this.dom.rocketSceneSvg.classList.add(paintKey);
+
+      // 5 颗星球进度条
+      const plShort = { p1: "月球", p2: "火星", p3: "彩虹星", p4: "水晶星", p5: "王者星" };
+      this.dom.planetsStrip.innerHTML = DATA.PLANETS.map((pl) => {
+        const isDone = conquered.has(pl.id);
+        const isTarget = !isDone && pl.id === targetPlanet.id;
+        return `
+          <div class="planet-chip ${isDone ? "is-conquered" : ""} ${isTarget ? "is-target" : ""}" title="${pl.desc}">
+            <span class="pl-emoji">${isDone ? "🚩" : pl.emoji}</span>
+            <span>${plShort[pl.id] || pl.name.slice(0, 3)}</span>
+          </div>
+        `;
+      }).join("");
+
+      // 火箭 6 个部件 SVG 状态
+      DATA.ROCKET_PARTS.forEach((rp) => {
+        const el = document.getElementById(`rpart-${rp.id}`);
+        if (!el) return;
+        const isBuilt = built.includes(rp.id);
+        el.classList.toggle("is-built", isBuilt);
+        if (justBuiltPartId === rp.id) {
+          el.classList.remove("just-built");
+          void el.offsetWidth;
+          el.classList.add("just-built");
+        }
+      });
+
+      // 雪人宇航员 8 部位点亮 + 换装
+      const litParts = this.state.snowman.litParts;
       DATA.SNOWMAN_PARTS.forEach((p) => {
         const svgEl = document.getElementById(`part-${p.id}`);
         const chipEl = this.dom.partsStrip.querySelector(`[data-chip-part="${p.id}"]`);
         const isLit = litParts.includes(p.id);
         if (svgEl) {
           svgEl.classList.toggle("is-lit", isLit);
-          if (justLitPartId === p.id) {
+          if (justLitSnowmanId === p.id) {
             svgEl.classList.remove("just-lit");
             void svgEl.offsetWidth;
             svgEl.classList.add("just-lit");
@@ -1250,13 +1462,10 @@
         if (chipEl) chipEl.classList.toggle("is-lit", isLit);
       });
 
-      // 帽子装扮切换
       ["hat_default", "hat_bunny", "hat_astro", "hat_crown"].forEach((id) => {
         const el = document.getElementById(`outfit-${id}`);
         if (el) el.classList.toggle("hidden", this.state.snowman.equippedHat !== id);
       });
-
-      // 围巾/披风/蝴蝶结装扮切换
       const wear = this.state.snowman.equippedWear;
       const capeEl = document.getElementById("outfit-wear_cape");
       const scarfDefEl = document.getElementById("outfit-wear_default");
@@ -1265,28 +1474,170 @@
       if (scarfDefEl) scarfDefEl.classList.toggle("hidden", wear === "wear_bowtie");
       if (bowEl) bowEl.classList.toggle("hidden", wear !== "wear_bowtie");
 
-      // 小镇已摆放建筑/伙伴显示
-      const placed = new Set(this.state.town.placedTownItems);
-      DATA.SHOP_ITEMS.filter((i) => i.type === "town").forEach((item) => {
-        const layer = document.getElementById(`town-layer-${item.id}`);
-        if (layer) layer.classList.toggle("hidden", !placed.has(item.id));
+      // 点火发射按钮显示控制
+      this.dom.btnLaunchRocket.classList.toggle("hidden", !readyToLaunch);
+      this.dom.launchTargetSub.textContent = `飞向「${targetPlanet.name}」插上胜利小旗，赢「${targetPlanet.badge}」称号！`;
+      this.dom.gachaCostLabel.textContent = this.state.gachaTickets > 0 ? `免费券 ×${this.state.gachaTickets}` : "10❄️";
+
+      // 6 大火箭部件装配车间
+      this.dom.rocketWorkshopGrid.innerHTML = DATA.ROCKET_PARTS.map((rp) => {
+        const isBuilt = built.includes(rp.id);
+        return `
+          <div class="shop-card ${isBuilt ? "equipped" : ""}">
+            <div>
+              <div class="shop-card-top">
+                <span class="shop-emoji">${rp.emoji}</span>
+                <span class="shop-rarity">${isBuilt ? "已装配" : "待建造"}</span>
+              </div>
+              <div class="shop-name">${rp.name}</div>
+              <p class="shop-desc">${rp.desc}</p>
+            </div>
+            <button type="button" class="shop-btn ${isBuilt ? "active" : "buy"}" data-build-part="${rp.id}" ${isBuilt ? "disabled" : ""}>
+              ${isBuilt ? "已装上火箭 ✓" : `组装 ${rp.price} ❄️`}
+            </button>
+          </div>
+        `;
+      }).join("");
+
+      this.dom.rocketWorkshopGrid.querySelectorAll("[data-build-part]:not(:disabled)").forEach((btn) => {
+        btn.addEventListener("click", () => this.buildRocketPart(btn.dataset.buildPart));
+      });
+    },
+
+    buildRocketPart(partId) {
+      if (this.launching) return;
+      const part = DATA.ROCKET_PARTS.find((p) => p.id === partId);
+      if (!part || this.state.rocket.builtParts.includes(partId)) return;
+
+      if (this.state.snowCoins < part.price) {
+        SoundFX.wrong();
+        this.showRocketBubble(`组装「${part.name}」还差 ${part.price - this.state.snowCoins} 朵雪花币，去完成今日计划赚雪花吧！`);
+        return;
+      }
+
+      this.state.snowCoins -= part.price;
+      this.state.rocket.builtParts.push(partId);
+      StorageManager.save(this.state);
+      SoundFX.lightUp();
+      this.renderHeader();
+      this.renderRocketBase(partId);
+      this.triggerSparkleBurst();
+
+      if (this.state.rocket.builtParts.length >= DATA.ROCKET_PARTS.length) {
+        const msg = "太帅啦！6 大部件全部组装完毕，快按【🚀 3-2-1 点火发射！】飞向太空吧！";
+        this.showRocketBubble(msg);
+        VoiceSpeaker.speak(msg);
+      } else {
+        const msg = `咔哒！「${part.name}」安装成功！火箭又高了一截！`;
+        this.showRocketBubble(msg);
+        VoiceSpeaker.speak(msg);
+      }
+    },
+
+    launchRocket() {
+      if (this.launching || this.state.rocket.builtParts.length < DATA.ROCKET_PARTS.length) return;
+      this.launching = true;
+      const planet = this.getCurrentTargetPlanet();
+
+      this.dom.rocketLaunchFlame.classList.remove("hidden");
+      this.dom.rocketShipGroup.classList.add("rumble");
+      this.dom.launchCountdown.classList.remove("hidden");
+
+      const steps = [
+        { text: "3", speak: "三", delay: 0, high: false },
+        { text: "2", speak: "二", delay: 700, high: false },
+        { text: "1", speak: "一", delay: 1400, high: false },
+        { text: "🚀", speak: "点火发射！", delay: 2100, high: true }
+      ];
+
+      steps.forEach((st) => {
+        setTimeout(() => {
+          this.dom.launchCountdown.textContent = st.text;
+          SoundFX.countdownBeep(st.high);
+          VoiceSpeaker.speak(st.speak, true);
+          if (st.high) {
+            this.dom.rocketShipGroup.classList.remove("rumble");
+            this.dom.rocketShipGroup.classList.add("liftoff");
+            this.triggerSparkleBurst();
+          }
+        }, st.delay);
       });
 
-      this.dom.btnNewSnowman.classList.toggle("hidden", !allLit);
-      this.dom.gachaCostLabel.textContent = this.state.gachaTickets > 0
-        ? `免费券 ×${this.state.gachaTickets}`
-        : "10❄️";
+      setTimeout(() => {
+        this.launching = false;
+        this.dom.launchCountdown.classList.add("hidden");
+        this.dom.rocketShipGroup.classList.remove("liftoff");
+        this.dom.rocketLaunchFlame.classList.add("hidden");
+
+        if (!this.state.rocket.launchedPlanets.includes(planet.id)) {
+          this.state.rocket.launchedPlanets.push(planet.id);
+        }
+        // 重置火箭发射台，开启下一颗星球的火箭建造工程！
+        this.state.rocket.builtParts = [];
+        this.state.gachaTickets += 1;
+        this.state.pet.exp += 25;
+        StorageManager.awardCoins(this.state, 15, true);
+        this.renderAll();
+
+        SoundFX.evolve();
+        VoiceSpeaker.speak(`太棒了！火箭成功登陆${planet.name}，你获得了${planet.badge}称号！`);
+        this.openCelebration({
+          icon: `${planet.emoji}🚩`,
+          title: `成功登陆「${planet.name}」！`,
+          desc: `你在${planet.name}插上了胜利小旗！解锁称号「${planet.badge}」，奖励 +15 ❄️ 雪花币 + 1 张扭蛋券 + 25 雪灵经验！`,
+          primaryLabel: "查看我的荣誉奖状 🏆",
+          onPrimary: () => this.openCertModal(),
+          secondaryLabel: "建造下一枚大火箭"
+        });
+      }, 3700);
+    },
+
+    renderMedals() {
+      let unlockedCount = 0;
+      this.dom.medalsGrid.innerHTML = DATA.ACHIEVEMENTS.map((m) => {
+        const ok = Boolean(m.check(this.state));
+        if (ok) unlockedCount += 1;
+        return `
+          <div class="medal-card ${ok ? "unlocked" : ""}" title="${m.desc}">
+            <span class="m-emoji">${m.emoji}</span>
+            <span>${m.name}</span>
+          </div>
+        `;
+      }).join("");
+      this.dom.medalsCount.textContent = String(unlockedCount);
+    },
+
+    openCertModal() {
+      const planets = this.state.rocket.launchedPlanets.length;
+      const clearedDays = this.state.adventure.clearedDays.length;
+      const unlockedMedals = DATA.ACHIEVEMENTS.filter((m) => m.check(this.state));
+      const rank = planets >= 5 ? "冰雪宇航大元帅 👑"
+        : planets >= 3 ? "星际探险大队长 🪐"
+          : planets >= 1 ? "登月冰雪宇航员 🚀"
+            : clearedDays >= 1 ? "一星寒假小勇士 ⭐"
+              : "见习冰雪宇航员 ⛄";
+
+      this.dom.certRankBadge.textContent = `当前头衔：${rank}`;
+      this.dom.certBody.textContent = `在寒假每日 45 分钟学习大冒险中，你坚持打卡 ${this.state.checkInDates.length} 天，累计收获 ${this.state.totalSnowflakes} 朵智慧雪花，特颁此证，继续加油！`;
+      this.dom.certStatsGrid.innerHTML = `
+        <div class="cert-stat-box"><span>征服星球</span><strong>${planets} / 5</strong></div>
+        <div class="cert-stat-box"><span>满星天数</span><strong>${clearedDays} / 21</strong></div>
+        <div class="cert-stat-box"><span>荣誉勋章</span><strong>${unlockedMedals.length} / 8</strong></div>
+      `;
+      this.dom.certMedalsRow.innerHTML = unlockedMedals.length > 0
+        ? unlockedMedals.map((m) => `<span title="${m.name}">${m.emoji}</span>`).join("")
+        : `<span style="font-size:0.78rem;color:#9a7b42;">完成第一项任务即可点亮第一枚金勋章！</span>`;
+      this.dom.certModal.classList.remove("hidden");
     },
 
     renderShop() {
       const filter = this.state.settings.shopFilter || "all";
       this.dom.shopTabs.forEach((t) => t.classList.toggle("active", t.dataset.shop === filter));
 
-      const owned = new Set(this.state.town.ownedItems);
-      const placed = new Set(this.state.town.placedTownItems);
+      const owned = new Set(this.state.wardrobe.ownedItems);
       const items = DATA.SHOP_ITEMS.filter((item) => {
         if (filter === "outfit") return item.type === "hat" || item.type === "wear";
-        if (filter === "town") return item.type === "town";
+        if (filter === "paint") return item.type === "paint";
         return true;
       });
 
@@ -1296,15 +1647,10 @@
           ? this.state.snowman.equippedHat === item.id
           : item.type === "wear"
             ? this.state.snowman.equippedWear === item.id
-            : placed.has(item.id);
+            : this.state.rocket.equippedPaint === item.id;
 
         const btnClass = !isOwned ? "shop-btn buy" : isActive ? "shop-btn active" : "shop-btn";
-        const btnText = !isOwned
-          ? `兑换 ${item.price} ❄️`
-          : item.type === "town"
-            ? (isActive ? "已摆放在小镇 ✓" : "摆放到小镇")
-            : (isActive ? "穿戴中 ✓" : "给雪人换上");
-
+        const btnText = !isOwned ? `兑换 ${item.price} ❄️` : isActive ? "使用中 ✓" : "立即换上";
         return `
           <div class="shop-card ${isActive ? "equipped" : ""}">
             <div>
@@ -1328,42 +1674,38 @@
     handleShopAction(itemId) {
       const item = DATA.SHOP_ITEMS.find((i) => i.id === itemId);
       if (!item) return;
-      const owned = new Set(this.state.town.ownedItems);
+      const owned = new Set(this.state.wardrobe.ownedItems);
 
       if (!owned.has(item.id)) {
         if (this.state.snowCoins < item.price) {
           SoundFX.wrong();
-          this.showTownBubble(`还差 ${item.price - this.state.snowCoins} 朵雪花币，去冒险闯关赚雪花吧！`);
+          this.showRocketBubble(`还差 ${item.price - this.state.snowCoins} 朵雪花币，去做今日计划赚雪花吧！`);
           return;
         }
         this.state.snowCoins -= item.price;
-        this.state.town.ownedItems.push(item.id);
+        this.state.wardrobe.ownedItems.push(item.id);
         SoundFX.lightUp();
-        this.applyItem(item, true);
-        this.showTownBubble(`太棒啦！成功解锁「${item.name}」！`);
-        VoiceSpeaker.speak(`太棒了，解锁了${item.name}！`);
+        this.applyShopItem(item);
+        this.showRocketBubble(`解锁「${item.name}」成功！太酷啦！`);
       } else {
         SoundFX.tap();
-        this.applyItem(item, false);
+        this.applyShopItem(item);
       }
       StorageManager.save(this.state);
       this.renderHeader();
-      this.renderTown();
+      this.renderRocketBase();
       this.renderShop();
     },
 
-    applyItem(item, forceEnable) {
+    applyShopItem(item) {
       if (item.type === "hat") {
         this.state.snowman.equippedHat = item.id;
-        // 换新帽子时顺手确保帽子部位可见（视觉更爽快）
         if (!this.state.snowman.litParts.includes("hat")) this.state.snowman.litParts.push("hat");
       } else if (item.type === "wear") {
         this.state.snowman.equippedWear = item.id;
         if (!this.state.snowman.litParts.includes("scarf")) this.state.snowman.litParts.push("scarf");
-      } else if (item.type === "town") {
-        const idx = this.state.town.placedTownItems.indexOf(item.id);
-        if (idx === -1) this.state.town.placedTownItems.push(item.id);
-        else if (!forceEnable) this.state.town.placedTownItems.splice(idx, 1);
+      } else if (item.type === "paint") {
+        this.state.rocket.equippedPaint = item.id;
       }
     },
 
@@ -1381,7 +1723,7 @@
       if (!useTicket && this.state.snowCoins < 10) {
         SoundFX.wrong();
         this.dom.gachaResult.classList.remove("hidden");
-        this.dom.gachaResult.textContent = "雪花币不足 10 朵哦，先去冒险闯关或看图解课赚雪花吧！";
+        this.dom.gachaResult.textContent = "雪花币不足 10 朵哦，先完成每日计划赚雪花吧！";
         return;
       }
       if (useTicket) this.state.gachaTickets -= 1;
@@ -1393,28 +1735,27 @@
       this.dom.gachaCapsule.classList.add("shaking");
 
       const pool = DATA.SHOP_ITEMS.filter((i) => i.price > 0);
-      const unowned = pool.filter((i) => !this.state.town.ownedItems.includes(i.id));
-      // 优先抽中未拥有的宝贝，给孩子满满惊喜！
+      const unowned = pool.filter((i) => !this.state.wardrobe.ownedItems.includes(i.id));
       const prize = unowned.length > 0
         ? unowned[Math.floor(Math.random() * unowned.length)]
         : pool[Math.floor(Math.random() * pool.length)];
 
       setTimeout(() => {
         this.dom.gachaCapsule.textContent = prize.emoji;
-        const already = this.state.town.ownedItems.includes(prize.id);
+        const already = this.state.wardrobe.ownedItems.includes(prize.id);
         this.dom.gachaResult.classList.remove("hidden");
         if (already) {
           this.state.snowCoins += 8;
           this.dom.gachaResult.textContent = `抽到了「${prize.name}」（已拥有），自动返还 8 ❄️ 雪花币！`;
         } else {
-          this.state.town.ownedItems.push(prize.id);
-          this.applyItem(prize, true);
-          this.dom.gachaResult.textContent = `🎉 恭喜获得【${prize.rarity}】「${prize.name}」！已自动装饰到小镇啦！`;
+          this.state.wardrobe.ownedItems.push(prize.id);
+          this.applyShopItem(prize);
+          this.dom.gachaResult.textContent = `🎉 抽中【${prize.rarity}】「${prize.name}」！已自动为你装备啦！`;
           VoiceSpeaker.speak(`恭喜你抽到了${prize.name}！`);
         }
         StorageManager.save(this.state);
         this.renderHeader();
-        this.renderTown();
+        this.renderRocketBase();
         this.renderShop();
         this.dom.btnPullGacha.textContent = this.state.gachaTickets > 0
           ? `🎟️ 再扭一次（剩 ${this.state.gachaTickets} 张券）`
@@ -1422,17 +1763,16 @@
       }, 650);
     },
 
-    showTownBubble(msg) {
-      this.dom.snowmanBubble.textContent = msg;
-      this.dom.snowmanBubble.style.transform = "scale(1.04)";
-      setTimeout(() => { this.dom.snowmanBubble.style.transform = "scale(1)"; }, 220);
+    showRocketBubble(msg) {
+      this.dom.rocketBubble.textContent = msg;
+      this.dom.rocketBubble.style.transform = "scale(1.04)";
+      setTimeout(() => { this.dom.rocketBubble.style.transform = "scale(1)"; }, 220);
     },
 
-    triggerTownSparkle(partId) {
-      this.renderTown(partId);
+    triggerSparkleBurst() {
       const burst = this.dom.sparkleBurst;
       burst.innerHTML = "";
-      const symbols = ["✨", "❄️", "⭐", "🌟"];
+      const symbols = ["✨", "❄️", "⭐", "🚀"];
       for (let i = 0; i < 10; i++) {
         const sp = document.createElement("span");
         sp.className = "sparkle-particle";
@@ -1446,73 +1786,22 @@
       setTimeout(() => { burst.innerHTML = ""; }, 1000);
     },
 
-    /* -------------------- TAB 4: 魔法雪灵宠物进化 -------------------- */
+    /* ========================================================================
+       TAB 4: 魔法雪灵宠物进化
+       ======================================================================== */
     buildPetSvg(stage, form) {
       const c = form.color;
       const a = form.accent;
       if (stage === 1) {
-        return `
-          <svg viewBox="0 0 180 170">
-            <ellipse cx="90" cy="146" rx="46" ry="12" fill="#d3e8fc" />
-            <ellipse cx="90" cy="92" rx="44" ry="54" fill="#ffffff" stroke="${c}" stroke-width="3.5" />
-            <path d="M58,86 L74,76 L88,92 L106,74 L122,88" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-            <circle cx="76" cy="108" r="4" fill="${c}" opacity="0.7" />
-            <circle cx="104" cy="108" r="4" fill="${c}" opacity="0.7" />
-            <text x="90" y="64" text-anchor="middle" font-size="22">${form.icon}</text>
-          </svg>
-        `;
+        return `<svg viewBox="0 0 180 170"><ellipse cx="90" cy="146" rx="46" ry="12" fill="#d3e8fc" /><ellipse cx="90" cy="92" rx="44" ry="54" fill="#ffffff" stroke="${c}" stroke-width="3.5" /><path d="M58,86 L74,76 L88,92 L106,74 L122,88" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><circle cx="76" cy="108" r="4" fill="${c}" opacity="0.7" /><circle cx="104" cy="108" r="4" fill="${c}" opacity="0.7" /><text x="90" y="64" text-anchor="middle" font-size="22">${form.icon}</text></svg>`;
       }
       if (stage === 2) {
-        return `
-          <svg viewBox="0 0 180 170">
-            <ellipse cx="90" cy="148" rx="48" ry="11" fill="#d3e8fc" />
-            <circle cx="90" cy="98" r="46" fill="#ffffff" stroke="${c}" stroke-width="3.5" />
-            <ellipse cx="62" cy="60" rx="11" ry="16" fill="${a}" stroke="${c}" stroke-width="2.5" />
-            <ellipse cx="118" cy="60" rx="11" ry="16" fill="${a}" stroke="${c}" stroke-width="2.5" />
-            <circle cx="74" cy="94" r="5.5" fill="#1d3247" />
-            <circle cx="106" cy="94" r="5.5" fill="#1d3247" />
-            <circle cx="76" cy="92" r="2" fill="#ffffff" />
-            <circle cx="108" cy="92" r="2" fill="#ffffff" />
-            <ellipse cx="64" cy="106" rx="7" ry="4" fill="#ff9aa2" opacity="0.75" />
-            <ellipse cx="116" cy="106" rx="7" ry="4" fill="#ff9aa2" opacity="0.75" />
-            <path d="M80,108 Q90,118 100,108" fill="none" stroke="#1d3247" stroke-width="3" stroke-linecap="round" />
-            <text x="90" y="72" text-anchor="middle" font-size="18">${form.icon}</text>
-          </svg>
-        `;
+        return `<svg viewBox="0 0 180 170"><ellipse cx="90" cy="148" rx="48" ry="11" fill="#d3e8fc" /><circle cx="90" cy="98" r="46" fill="#ffffff" stroke="${c}" stroke-width="3.5" /><ellipse cx="62" cy="60" rx="11" ry="16" fill="${a}" stroke="${c}" stroke-width="2.5" /><ellipse cx="118" cy="60" rx="11" ry="16" fill="${a}" stroke="${c}" stroke-width="2.5" /><circle cx="74" cy="94" r="5.5" fill="#1d3247" /><circle cx="106" cy="94" r="5.5" fill="#1d3247" /><circle cx="76" cy="92" r="2" fill="#ffffff" /><circle cx="108" cy="92" r="2" fill="#ffffff" /><ellipse cx="64" cy="106" rx="7" ry="4" fill="#ff9aa2" opacity="0.75" /><ellipse cx="116" cy="106" rx="7" ry="4" fill="#ff9aa2" opacity="0.75" /><path d="M80,108 Q90,118 100,108" fill="none" stroke="#1d3247" stroke-width="3" stroke-linecap="round" /><text x="90" y="72" text-anchor="middle" font-size="18">${form.icon}</text></svg>`;
       }
       if (stage === 3) {
-        return `
-          <svg viewBox="0 0 180 170">
-            <ellipse cx="90" cy="150" rx="52" ry="11" fill="#d3e8fc" />
-            <path d="M52,96 L38,144 Q90,156 142,144 L128,96 Z" fill="${c}" opacity="0.88" />
-            <circle cx="90" cy="92" r="42" fill="#ffffff" stroke="${c}" stroke-width="3.5" />
-            <polygon points="62,56 76,34 90,52 104,34 118,56" fill="${a}" stroke="${c}" stroke-width="2.5" />
-            <circle cx="76" cy="88" r="5" fill="#1d3247" />
-            <circle cx="104" cy="88" r="5" fill="#1d3247" />
-            <path d="M80,104 Q90,113 100,104" fill="none" stroke="#1d3247" stroke-width="3" stroke-linecap="round" />
-            <line x1="138" y1="62" x2="148" y2="124" stroke="#ffb800" stroke-width="4" stroke-linecap="round" />
-            <text x="138" y="60" text-anchor="middle" font-size="22">${form.icon}</text>
-          </svg>
-        `;
+        return `<svg viewBox="0 0 180 170"><ellipse cx="90" cy="150" rx="52" ry="11" fill="#d3e8fc" /><path d="M52,96 L38,144 Q90,156 142,144 L128,96 Z" fill="${c}" opacity="0.88" /><circle cx="90" cy="92" r="42" fill="#ffffff" stroke="${c}" stroke-width="3.5" /><polygon points="62,56 76,34 90,52 104,34 118,56" fill="${a}" stroke="${c}" stroke-width="2.5" /><circle cx="76" cy="88" r="5" fill="#1d3247" /><circle cx="104" cy="88" r="5" fill="#1d3247" /><path d="M80,104 Q90,113 100,104" fill="none" stroke="#1d3247" stroke-width="3" stroke-linecap="round" /><line x1="138" y1="62" x2="148" y2="124" stroke="#ffb800" stroke-width="4" stroke-linecap="round" /><text x="138" y="60" text-anchor="middle" font-size="22">${form.icon}</text></svg>`;
       }
-      return `
-        <svg viewBox="0 0 180 170">
-          <ellipse cx="90" cy="152" rx="54" ry="10" fill="#d3e8fc" />
-          <ellipse cx="90" cy="24" rx="28" ry="6" fill="none" stroke="#ffb800" stroke-width="3.5" />
-          <path d="M48,96 Q14,62 30,44 Q50,62 62,84 Z" fill="${a}" stroke="${c}" stroke-width="2.5" />
-          <path d="M132,96 Q166,62 150,44 Q130,62 118,84 Z" fill="${a}" stroke="${c}" stroke-width="2.5" />
-          <circle cx="90" cy="92" r="44" fill="#ffffff" stroke="${c}" stroke-width="4" />
-          <polygon points="82,48 90,26 98,48" fill="#ffb800" />
-          <circle cx="75" cy="90" r="5.5" fill="#1d3247" />
-          <circle cx="105" cy="90" r="5.5" fill="#1d3247" />
-          <circle cx="77" cy="88" r="2" fill="#ffffff" />
-          <circle cx="107" cy="88" r="2" fill="#ffffff" />
-          <ellipse cx="64" cy="102" rx="7" ry="4" fill="#ff9aa2" opacity="0.8" />
-          <ellipse cx="116" cy="102" rx="7" ry="4" fill="#ff9aa2" opacity="0.8" />
-          <path d="M78,105 Q90,117 102,105" fill="none" stroke="#1d3247" stroke-width="3.2" stroke-linecap="round" />
-          <text x="90" y="72" text-anchor="middle" font-size="20">${form.icon}</text>
-        </svg>
-      `;
+      return `<svg viewBox="0 0 180 170"><ellipse cx="90" cy="152" rx="54" ry="10" fill="#d3e8fc" /><ellipse cx="90" cy="24" rx="28" ry="6" fill="none" stroke="#ffb800" stroke-width="3.5" /><path d="M48,96 Q14,62 30,44 Q50,62 62,84 Z" fill="${a}" stroke="${c}" stroke-width="2.5" /><path d="M132,96 Q166,62 150,44 Q130,62 118,84 Z" fill="${a}" stroke="${c}" stroke-width="2.5" /><circle cx="90" cy="92" r="44" fill="#ffffff" stroke="${c}" stroke-width="4" /><polygon points="82,48 90,26 98,48" fill="#ffb800" /><circle cx="75" cy="90" r="5.5" fill="#1d3247" /><circle cx="105" cy="90" r="5.5" fill="#1d3247" /><circle cx="77" cy="88" r="2" fill="#ffffff" /><circle cx="107" cy="88" r="2" fill="#ffffff" /><ellipse cx="64" cy="102" rx="7" ry="4" fill="#ff9aa2" opacity="0.8" /><ellipse cx="116" cy="102" rx="7" ry="4" fill="#ff9aa2" opacity="0.8" /><path d="M78,105 Q90,117 102,105" fill="none" stroke="#1d3247" stroke-width="3.2" stroke-linecap="round" /><text x="90" y="72" text-anchor="middle" font-size="20">${form.icon}</text></svg>`;
     },
 
     renderPet() {
@@ -1521,7 +1810,7 @@
       const form = DATA.PET_FORMS.find((f) => f.id === this.state.pet.form) || DATA.PET_FORMS[0];
 
       this.dom.petStageBadge.textContent = `${stageInfo.title} · ${form.name}`;
-      this.dom.petNameHeading.textContent = `${stageInfo.name}`;
+      this.dom.petNameHeading.textContent = stageInfo.name;
       this.dom.petExpNum.textContent = String(exp);
       this.dom.petSvgHost.innerHTML = this.buildPetSvg(stageInfo.stage, form);
       if (!this._petBubbleInitialized) {
@@ -1571,8 +1860,6 @@
       const line = stageInfo.lines[Math.floor(Math.random() * stageInfo.lines.length)];
       this.dom.petBubble.textContent = line;
       VoiceSpeaker.speak(line, forceSpeak);
-
-      // 冒出小爱心动画
       const hearts = this.dom.petHearts;
       hearts.innerHTML = "";
       for (let i = 0; i < 4; i++) {
@@ -1588,16 +1875,16 @@
     feedPet() {
       if (this.state.snowCoins < 3) {
         SoundFX.wrong();
-        this.dom.petBubble.textContent = "雪花币不够 3 朵啦，快去冒险闯关赚雪花喂我吧！";
+        this.dom.petBubble.textContent = "雪花币不够 3 朵啦，快去完成每日计划赚雪花喂我吧！";
         return;
       }
       const prevStage = getPetStageInfo(this.state.pet.exp).stage;
       this.state.snowCoins -= 3;
       this.state.pet.exp += 15;
       StorageManager.save(this.state);
-
       const newStageInfo = getPetStageInfo(this.state.pet.exp);
       this.renderHeader();
+      this.renderMedals();
       this.renderPet();
 
       if (newStageInfo.stage > prevStage) {
@@ -1608,7 +1895,7 @@
         this.openCelebration({
           icon: newStageInfo.emoji,
           title: `进化成功 · ${newStageInfo.name}！`,
-          desc: `你的悉心陪伴让小雪灵长大啦！继续每天学习，解锁全部 4 种形态吧！`,
+          desc: "你的悉心陪伴让小雪灵长大啦！顺便点亮了一枚荣誉勋章！",
           primaryLabel: "摸摸进化后的雪灵！"
         });
       } else {
@@ -1618,13 +1905,23 @@
     },
 
     /* ========================================================================
-       闯关会话启动（主线21天关卡 / 自由4大微游戏 / 错题打雪怪 BOSS 战）
+       闯关会话 & 4大触屏微游戏
        ======================================================================== */
-    pickQuestionsForMode(mode, termFilter, count = 3) {
+    pickQuestionsForMode(mode, termFilter, count = 3, preferredId = null) {
       const pool = DATA.QUESTION_BANK[mode] || [];
       let list = termFilter === "all" ? [...pool] : pool.filter((q) => q.term === termFilter);
       if (list.length === 0) list = [...pool];
-      return shuffle(list).slice(0, Math.min(count, list.length)).map((q) => ({ mode, q }));
+
+      const picked = [];
+      if (preferredId) {
+        const pref = pool.find((q) => q.id === preferredId);
+        if (pref) picked.push(pref);
+      }
+      for (const q of shuffle(list)) {
+        if (picked.length >= count) break;
+        if (!picked.some((p) => p.id === q.id)) picked.push(q);
+      }
+      return picked.map((q) => ({ mode, q }));
     },
 
     startFreeMiniGame(mode) {
@@ -1632,7 +1929,8 @@
       const items = this.pickQuestionsForMode(mode, this.state.settings.termFilter, count);
       this.launchQuizSession({
         type: "free",
-        levelDay: null,
+        day: null,
+        taskId: null,
         mode,
         title: mode === "math_fight" ? "算术打雪仗" : mode === "drag_puzzle" ? "手指拖拽拼图" : mode === "ice_match" ? "冰雪连连看" : "古诗糖葫芦",
         items,
@@ -1640,33 +1938,7 @@
       });
     },
 
-    startAdventureLevel(level) {
-      if (level.boss) {
-        this.startBossBattle({
-          title: `第 ${level.day} 关 · ${level.bossName}`,
-          bossName: level.bossName,
-          bossIcon: level.icon,
-          taunt: level.bossTaunt,
-          term: level.term,
-          reward: level.reward,
-          levelDay: level.day
-        });
-        return;
-      }
-      const count = level.mode === "ice_match" ? 2 : 3;
-      const items = this.pickQuestionsForMode(level.mode, level.term, count);
-      this.launchQuizSession({
-        type: "level",
-        levelDay: level.day,
-        mode: level.mode,
-        title: `第 ${level.day} 关 · ${level.title}`,
-        items,
-        rewardBonus: level.reward
-      });
-    },
-
     startBossBattle(opts) {
-      // 优先抽取错题本里的题目，不足 4 题则用对应学期综合题补齐
       const chosen = [];
       const usedIds = new Set();
       for (const wid of shuffle(this.state.wrongIds)) {
@@ -1691,7 +1963,8 @@
 
       this.launchQuizSession({
         type: "boss",
-        levelDay: opts.levelDay,
+        day: opts.day || null,
+        taskId: opts.taskId || null,
         mode: "boss",
         title: opts.title,
         items: chosen,
@@ -1706,7 +1979,8 @@
       if (!cfg.items || cfg.items.length === 0) return;
       this.session = {
         type: cfg.type,
-        levelDay: cfg.levelDay,
+        day: cfg.day || null,
+        taskId: cfg.taskId || null,
         mode: cfg.mode,
         title: cfg.title,
         items: cfg.items,
@@ -1734,7 +2008,6 @@
         this.dom.bossTaunt.textContent = this.session.bossTaunt;
         this.renderBossHearts();
       }
-
       this.dom.quizModal.classList.remove("hidden");
       this.renderCurrentQuestion();
     },
@@ -1779,24 +2052,13 @@
       if (q.speak) VoiceSpeaker.speak(q.speak);
     },
 
-    /* ========================================================================
-       微游戏 1：⛄ 算术打雪仗（飘浮靶球 + 连击 Combo）
-       ======================================================================== */
     renderMathFight(q) {
       let dotsHtml = "";
       if (q.visual) {
         const make = (n, sym) => `<div class="dot-group">${Array.from({ length: n }, () => `<span>${sym}</span>`).join("")}</div>`;
-        if (q.visual.op === "+") {
-          dotsHtml = `<div class="math-visual-dots">${make(q.visual.a, "🔵")}<span>+</span>${make(q.visual.b, "🟠")}</div>`;
-        } else {
-          const remain = q.visual.a - q.visual.b;
-          dotsHtml = `<div class="math-visual-dots"><div class="dot-group">${
-            Array.from({ length: remain }, () => "<span>🔵</span>").join("") +
-            Array.from({ length: q.visual.b }, () => `<span style="opacity:0.3;text-decoration:line-through;">🔵</span>`).join("")
-          }</div></div>`;
-        }
+        if (q.visual.op === "+") dotsHtml = `<div class="math-visual-dots">${make(q.visual.a, "🔵")}<span>+</span>${make(q.visual.b, "🟠")}</div>`;
+        else dotsHtml = `<div class="math-visual-dots"><div class="dot-group">${Array.from({ length: q.visual.a - q.visual.b }, () => "<span>🔵</span>").join("") + Array.from({ length: q.visual.b }, () => `<span style="opacity:0.3;text-decoration:line-through;">🔵</span>`).join("")}</div></div>`;
       }
-
       this.dom.quizStage.innerHTML = `<div class="fight-equation" id="fight-eq">${q.expr}</div>${dotsHtml}`;
       this.dom.quizChoices.className = "quiz-choices single-col";
       this.dom.quizChoices.innerHTML = `<div class="snowball-arena" id="snowball-arena"></div>`;
@@ -1831,43 +2093,22 @@
       });
     },
 
-    /* ========================================================================
-       微游戏 2：🧩 手指拖拽图形拼图（真 Pointer 拖拽磁吸 + 点击兼容）
-       ======================================================================== */
     buildGeoSvg(geoType, solved) {
       const mf = solved ? "#2a9d6f" : "#fff5e8";
       const ms = solved ? "#1f7d57" : "#ff7a3d";
       const md = solved ? "" : 'stroke-dasharray="6 4"';
-      if (geoType === "square_from_triangles") {
-        return `<svg class="geo-puzzle-svg ${solved ? "solved" : ""}" id="puzzle-drop-zone" viewBox="0 0 180 130"><polygon points="45,20 135,20 45,110" fill="#4fa8ff" stroke="#247fd1" stroke-width="2.5" /><polygon points="135,20 135,110 45,110" fill="${mf}" stroke="${ms}" stroke-width="2.8" ${md} />${solved ? "" : '<text x="108" y="88" text-anchor="middle" font-size="22" font-weight="900" fill="#ff7a3d">?</text>'}</svg>`;
-      }
-      if (geoType === "rect_from_squares") {
-        return `<svg class="geo-puzzle-svg ${solved ? "solved" : ""}" id="puzzle-drop-zone" viewBox="0 0 180 130"><rect x="26" y="33" width="64" height="64" rx="4" fill="#4fa8ff" stroke="#247fd1" stroke-width="2.5" /><rect x="90" y="33" width="64" height="64" rx="4" fill="${mf}" stroke="${ms}" stroke-width="2.8" ${md} />${solved ? "" : '<text x="122" y="73" text-anchor="middle" font-size="22" font-weight="900" fill="#ff7a3d">?</text>'}</svg>`;
-      }
-      if (geoType === "house_roof") {
-        return `<svg class="geo-puzzle-svg ${solved ? "solved" : ""}" id="puzzle-drop-zone" viewBox="0 0 180 130"><rect x="52" y="64" width="76" height="52" rx="4" fill="#ffd166" stroke="#d99a00" stroke-width="2.5" /><rect x="78" y="84" width="24" height="32" rx="3" fill="#ffffff" stroke="#d99a00" stroke-width="2" /><polygon points="90,14 40,64 140,64" fill="${solved ? "#e84855" : "#fff5e8"}" stroke="${solved ? "#c2303c" : "#ff7a3d"}" stroke-width="2.8" ${md} />${solved ? "" : '<text x="90" y="52" text-anchor="middle" font-size="22" font-weight="900" fill="#ff7a3d">?</text>'}</svg>`;
-      }
+      if (geoType === "square_from_triangles") return `<svg class="geo-puzzle-svg ${solved ? "solved" : ""}" id="puzzle-drop-zone" viewBox="0 0 180 130"><polygon points="45,20 135,20 45,110" fill="#4fa8ff" stroke="#247fd1" stroke-width="2.5" /><polygon points="135,20 135,110 45,110" fill="${mf}" stroke="${ms}" stroke-width="2.8" ${md} />${solved ? "" : '<text x="108" y="88" text-anchor="middle" font-size="22" font-weight="900" fill="#ff7a3d">?</text>'}</svg>`;
+      if (geoType === "rect_from_squares") return `<svg class="geo-puzzle-svg ${solved ? "solved" : ""}" id="puzzle-drop-zone" viewBox="0 0 180 130"><rect x="26" y="33" width="64" height="64" rx="4" fill="#4fa8ff" stroke="#247fd1" stroke-width="2.5" /><rect x="90" y="33" width="64" height="64" rx="4" fill="${mf}" stroke="${ms}" stroke-width="2.8" ${md} />${solved ? "" : '<text x="122" y="73" text-anchor="middle" font-size="22" font-weight="900" fill="#ff7a3d">?</text>'}</svg>`;
+      if (geoType === "house_roof") return `<svg class="geo-puzzle-svg ${solved ? "solved" : ""}" id="puzzle-drop-zone" viewBox="0 0 180 130"><rect x="52" y="64" width="76" height="52" rx="4" fill="#ffd166" stroke="#d99a00" stroke-width="2.5" /><rect x="78" y="84" width="24" height="32" rx="3" fill="#ffffff" stroke="#d99a00" stroke-width="2" /><polygon points="90,14 40,64 140,64" fill="${solved ? "#e84855" : "#fff5e8"}" stroke="${solved ? "#c2303c" : "#ff7a3d"}" stroke-width="2.8" ${md} />${solved ? "" : '<text x="90" y="52" text-anchor="middle" font-size="22" font-weight="900" fill="#ff7a3d">?</text>'}</svg>`;
       return `<svg class="geo-puzzle-svg ${solved ? "solved" : ""}" id="puzzle-drop-zone" viewBox="0 0 180 130"><path d="M90,20 A46,46 0 0,0 90,112 Z" fill="#4fa8ff" stroke="#247fd1" stroke-width="2.5" /><path d="M90,20 A46,46 0 0,1 90,112 Z" fill="${mf}" stroke="${ms}" stroke-width="2.8" ${md} />${solved ? "" : '<text x="115" y="76" text-anchor="middle" font-size="22" font-weight="900" fill="#ff7a3d">?</text>'}</svg>`;
     },
 
     renderDragPuzzle(q) {
       if (q.kind === "pattern") {
-        this.dom.quizStage.innerHTML = `
-          <div class="pattern-row">
-            ${q.sequence.map((tok) => tok === "__SLOT__"
-              ? `<div class="pattern-tile drop-zone-active" id="puzzle-drop-zone">?</div>`
-              : `<div class="pattern-tile">${tok}</div>`
-            ).join("")}
-          </div>
-          <span class="drag-hint-pill">👆 按住下方积木拖进虚线框（直接点击也可以哦）</span>
-        `;
+        this.dom.quizStage.innerHTML = `<div class="pattern-row">${q.sequence.map((tok) => tok === "__SLOT__" ? `<div class="pattern-tile drop-zone-active" id="puzzle-drop-zone">?</div>` : `<div class="pattern-tile">${tok}</div>`).join("")}</div><span class="drag-hint-pill">👆 按住下方积木拖进虚线框（直接点击也可以哦）</span>`;
       } else {
-        this.dom.quizStage.innerHTML = `
-          ${this.buildGeoSvg(q.geoType, false)}
-          <span class="drag-hint-pill">👆 按住下方图形拖进虚线框（直接点击也可以哦）</span>
-        `;
+        this.dom.quizStage.innerHTML = `${this.buildGeoSvg(q.geoType, false)}<span class="drag-hint-pill">👆 按住下方图形拖进虚线框（直接点击也可以哦）</span>`;
       }
-
       this.dom.quizChoices.className = "quiz-choices";
       this.dom.quizChoices.innerHTML = "";
 
@@ -1902,8 +2143,6 @@
         btn.className = "choice-snowball draggable-block";
         const symbol = choice.icon || choice.value;
         btn.innerHTML = `<span>${symbol}</span><span class="choice-sub">${choice.label}</span>`;
-
-        // 支持真手指/鼠标拖拽磁吸 + 短按点击
         btn.addEventListener("pointerdown", (e) => {
           if (this.session.solvedCurrent) return;
           e.preventDefault();
@@ -1911,19 +2150,14 @@
           const startY = e.clientY;
           let moved = false;
           let ghost = null;
-
-          const isNearDropZone = (x, y) => {
+          const isNear = (x, y) => {
             const dz = document.getElementById("puzzle-drop-zone");
             if (!dz) return false;
-            const rect = dz.getBoundingClientRect();
-            const pad = 28; // 慷慨的儿童磁吸判定范围
-            return x >= rect.left - pad && x <= rect.right + pad && y >= rect.top - pad && y <= rect.bottom + pad;
+            const r = dz.getBoundingClientRect();
+            return x >= r.left - 28 && x <= r.right + 28 && y >= r.top - 28 && y <= r.bottom + 28;
           };
-
           const onMove = (ev) => {
-            const dx = ev.clientX - startX;
-            const dy = ev.clientY - startY;
-            if (!moved && Math.hypot(dx, dy) > 8) {
+            if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 8) {
               moved = true;
               ghost = document.createElement("div");
               ghost.className = "drag-ghost";
@@ -1934,10 +2168,9 @@
               ghost.style.left = `${ev.clientX}px`;
               ghost.style.top = `${ev.clientY}px`;
               const dz = document.getElementById("puzzle-drop-zone");
-              if (dz) dz.classList.toggle("drop-zone-hover", isNearDropZone(ev.clientX, ev.clientY));
+              if (dz) dz.classList.toggle("drop-zone-hover", isNear(ev.clientX, ev.clientY));
             }
           };
-
           const onUp = (ev) => {
             window.removeEventListener("pointermove", onMove);
             window.removeEventListener("pointerup", onUp);
@@ -1945,24 +2178,16 @@
             const dz = document.getElementById("puzzle-drop-zone");
             if (dz) dz.classList.remove("drop-zone-hover");
             if (ghost) ghost.remove();
-
-            if (!moved || isNearDropZone(ev.clientX, ev.clientY)) {
-              evaluateChoice(choice, btn);
-            }
+            if (!moved || isNear(ev.clientX, ev.clientY)) evaluateChoice(choice, btn);
           };
-
           window.addEventListener("pointermove", onMove);
           window.addEventListener("pointerup", onUp);
           window.addEventListener("pointercancel", onUp);
         });
-
         this.dom.quizChoices.appendChild(btn);
       });
     },
 
-    /* ========================================================================
-       微游戏 3：🧊 冰雪连连看（拼音 / 反义词 / 字谜 / 青字家族 / 量词配对）
-       ======================================================================== */
     renderIceMatch(q) {
       const leftItems = shuffle(q.pairs.map((p, idx) => ({ idx, text: p.left })));
       const rightItems = shuffle(q.pairs.map((p, idx) => ({ idx, text: p.right })));
@@ -1970,15 +2195,9 @@
       let selectedRight = null;
       let matchedCount = 0;
 
-      this.dom.quizStage.innerHTML = `<div class="drag-hint-pill">❄️ 点击左边和右边能配成一对的冰块，全部消除就过关！（已消除 <strong id="match-cnt">0</strong>/${q.pairs.length}）</div>`;
+      this.dom.quizStage.innerHTML = `<div class="drag-hint-pill">❄️ 点选左右能配成一对的冰块，全部消除就过关！（已消除 <strong id="match-cnt">0</strong>/${q.pairs.length}）</div>`;
       this.dom.quizChoices.className = "quiz-choices single-col";
-      this.dom.quizChoices.innerHTML = `
-        <div class="ice-match-board">
-          <div class="ice-col" id="ice-col-left"></div>
-          <div class="ice-col" id="ice-col-right"></div>
-        </div>
-      `;
-
+      this.dom.quizChoices.innerHTML = `<div class="ice-match-board"><div class="ice-col" id="ice-col-left"></div><div class="ice-col" id="ice-col-right"></div></div>`;
       const leftCol = document.getElementById("ice-col-left");
       const rightCol = document.getElementById("ice-col-right");
 
@@ -1997,9 +2216,7 @@
           if (cntEl) cntEl.textContent = String(matchedCount);
           selectedLeft = null;
           selectedRight = null;
-          if (matchedCount === q.pairs.length) {
-            this.handleQuestionCorrect(q);
-          }
+          if (matchedCount === q.pairs.length) this.handleQuestionCorrect(q);
         } else {
           SoundFX.wrong();
           StorageManager.recordAnswer(this.state, q.id, false);
@@ -2011,10 +2228,7 @@
           const b = rBtn;
           selectedLeft = null;
           selectedRight = null;
-          setTimeout(() => {
-            a.classList.remove("selected", "wrong");
-            b.classList.remove("selected", "wrong");
-          }, 380);
+          setTimeout(() => { a.classList.remove("selected", "wrong"); b.classList.remove("selected", "wrong"); }, 380);
         }
       };
 
@@ -2051,25 +2265,10 @@
       });
     },
 
-    /* ========================================================================
-       微游戏 4：🍡 古诗糖葫芦接龙（按顺序串起整句古诗 + 朗读）
-       ======================================================================== */
     renderPoemChain(q) {
       let stepIdx = 0;
-
-      this.dom.quizStage.innerHTML = `
-        <div class="poem-header-meta">${q.title} · ${q.author}</div>
-        <div class="poem-lead-line">${q.leadLine}</div>
-        <div class="skewer-track" id="skewer-track">
-          ${q.targetChars.map((_, i) => `<div class="skewer-slot" id="skewer-slot-${i}">?</div>`).join("")}
-        </div>
-      `;
-
-      const pool = shuffle([
-        ...q.targetChars.map((ch, i) => ({ ch, py: q.targetPinyin[i] })),
-        ...(q.distractors || [])
-      ]);
-
+      this.dom.quizStage.innerHTML = `<div class="poem-header-meta">${q.title} · ${q.author}</div><div class="poem-lead-line">${q.leadLine}</div><div class="skewer-track">${q.targetChars.map((_, i) => `<div class="skewer-slot" id="skewer-slot-${i}">?</div>`).join("")}</div>`;
+      const pool = shuffle([...q.targetChars.map((ch, i) => ({ ch, py: q.targetPinyin[i] })), ...(q.distractors || [])]);
       this.dom.quizChoices.className = "quiz-choices single-col";
       this.dom.quizChoices.innerHTML = `<div class="poem-pool-grid" id="poem-pool"></div>`;
       const poolHost = document.getElementById("poem-pool");
@@ -2081,14 +2280,10 @@
         btn.innerHTML = `<span>${item.ch}</span><span class="choice-sub">${item.py}</span>`;
         btn.addEventListener("click", () => {
           if (this.session.solvedCurrent || btn.classList.contains("used")) return;
-          const expected = q.targetChars[stepIdx];
-          if (item.ch === expected) {
+          if (item.ch === q.targetChars[stepIdx]) {
             SoundFX.tap();
             const slot = document.getElementById(`skewer-slot-${stepIdx}`);
-            if (slot) {
-              slot.textContent = item.ch;
-              slot.classList.add("filled");
-            }
+            if (slot) { slot.textContent = item.ch; slot.classList.add("filled"); }
             btn.classList.add("used");
             stepIdx += 1;
             this.dom.quizFeedback.className = "quiz-feedback success";
@@ -2111,9 +2306,6 @@
       });
     },
 
-    /* ========================================================================
-       统一答对结算（连击加币 + BOSS 掉血 + 点亮小雪人 + 雪灵加经验）
-       ======================================================================== */
     handleQuestionCorrect(q) {
       this.session.solvedCurrent = true;
       this.session.combo += 1;
@@ -2127,15 +2319,11 @@
         this.dom.comboPill.classList.remove("hidden");
       }
 
-      const prevStage = getPetStageInfo(this.state.pet.exp).stage;
       StorageManager.recordAnswer(this.state, q.id, true, earned);
       const { newlyLit } = StorageManager.lightUpNextPart(this.state);
-      const evolved = getPetStageInfo(this.state.pet.exp).stage > prevStage;
-
       this.renderHeader();
-      if (newlyLit) this.triggerTownSparkle(newlyLit.id);
+      if (newlyLit) this.renderRocketBase(null, newlyLit.id);
 
-      // BOSS 战扣血动画
       if (this.session.type === "boss") {
         this.session.bossHp = Math.max(0, this.session.bossHp - 1);
         this.renderBossHearts();
@@ -2143,20 +2331,14 @@
         void this.dom.bossAvatar.offsetWidth;
         this.dom.bossAvatar.classList.add("hit");
         SoundFX.bossHit();
-        this.dom.bossTaunt.textContent = this.session.bossHp > 0
-          ? "哎哟！被你的魔法雪球砸中了！"
-          : "呜呜呜，我被打败逃跑啦！宝箱送给你！";
+        this.dom.bossTaunt.textContent = this.session.bossHp > 0 ? "哎哟！被你的魔法雪球砸中了！" : "呜呜呜，我被打败逃跑啦！宝箱送给你！";
       } else {
         SoundFX.lightUp();
       }
 
       this.dom.quizFeedback.className = "quiz-feedback success";
-      const litText = newlyLit ? ` 点亮雪人「${newlyLit.name}」✨` : "";
-      const evoText = evolved ? " 🥚小雪灵进化啦！" : "";
-      this.dom.quizFeedback.textContent = `🎉 太棒啦！+${earned} ❄️ 雪花币！${litText}${evoText}`;
-
-      const isLast = this.session.index + 1 >= this.session.items.length;
-      this.dom.btnQuizNext.textContent = isLast ? "领取通关大奖励 🏆" : "下一题 →";
+      this.dom.quizFeedback.textContent = `🎉 太棒啦！+${earned} ❄️ 雪花币！${newlyLit ? ` 点亮雪人「${newlyLit.name}」✨` : ""}`;
+      this.dom.btnQuizNext.textContent = this.session.index + 1 >= this.session.items.length ? "领取任务奖励 🏆" : "下一题 →";
       this.dom.btnQuizNext.classList.remove("hidden");
     },
 
@@ -2167,52 +2349,47 @@
         return;
       }
 
-      // 完成整轮闯关
-      let bonusText = "";
-      if (this.session.type === "level" && this.session.levelDay) {
-        const firstClear = !this.state.adventure.clearedDays.includes(this.session.levelDay);
-        if (firstClear) {
-          this.state.adventure.clearedDays.push(this.session.levelDay);
-          StorageManager.awardCoins(this.state, this.session.rewardBonus, true);
-          bonusText = `首次通关额外获得 +${this.session.rewardBonus} ❄️ 雪花币！`;
-        } else {
-          StorageManager.awardCoins(this.state, 3, true);
-          bonusText = "复习通关获得 +3 ❄️ 雪花币！";
-        }
-      } else if (this.session.type === "boss") {
-        if (this.session.levelDay && !this.state.adventure.clearedDays.includes(this.session.levelDay)) {
-          this.state.adventure.clearedDays.push(this.session.levelDay);
-        }
+      let dayRes = { justClearedDay: false, plan: null };
+      if (this.session.type === "boss") {
+        this.state.stats.bossWins += 1;
         this.state.gachaTickets += 1;
         StorageManager.awardCoins(this.state, this.session.rewardBonus, true);
-        bonusText = `打败「${this.session.bossName}」！爆出大宝箱 +${this.session.rewardBonus} ❄️ 雪花币 & 1 张免费扭蛋券 🎟️！`;
-      } else {
-        bonusText = `本轮共收集 ${this.session.earnedCoins} ❄️ 雪花币，小雪灵也长大啦！`;
+      } else if (this.session.rewardBonus > 0) {
+        StorageManager.awardCoins(this.state, this.session.rewardBonus, true);
+      }
+
+      if (this.session.day && this.session.taskId) {
+        dayRes = this.completeDailyTask(this.session.day, this.session.taskId);
       }
 
       this.closeQuiz();
+      if (dayRes.justClearedDay && dayRes.plan) {
+        this.showDayClearedCelebration(dayRes.plan);
+        return;
+      }
+
       SoundFX.evolve();
-      VoiceSpeaker.speak("恭喜通关！快去冰雪小镇买装扮、抽扭蛋或者喂小雪灵吧！");
+      const desc = this.session.type === "boss"
+        ? `打败「${this.session.bossName}」！爆出 +${this.session.rewardBonus} ❄️ 雪花币和 1 张扭蛋券 🎟️，快去航天基地造火箭吧！`
+        : `完成本轮任务，共收获 ${this.session.earnedCoins + this.session.rewardBonus} ❄️ 雪花币！可以继续下一项计划，或去航天基地装火箭！`;
 
       this.openCelebration({
-        icon: this.session.type === "boss" ? "🏆🎁" : "☃️🎉",
-        title: this.session.type === "boss" ? "打败雪怪 BOSS 啦！" : "闯关大胜利！",
-        desc: bonusText,
-        primaryLabel: "去小镇逛逛 / 抽扭蛋",
-        onPrimary: () => this.switchTab("town"),
-        secondaryLabel: "留在这里继续闯关",
-        onSecondary: () => {}
+        icon: this.session.type === "boss" ? "🏆🎁" : "🚀✨",
+        title: this.session.type === "boss" ? "打败雪怪 BOSS 啦！" : "任务完成！",
+        desc,
+        primaryLabel: "去航天基地造火箭 🚀",
+        onPrimary: () => this.switchTab("rocket"),
+        secondaryLabel: "继续今日学习计划",
+        onSecondary: () => this.switchTab("adventure")
       });
     },
 
-    /* -------------------- 通用庆祝弹窗 -------------------- */
     openCelebration({ icon, title, desc, primaryLabel, onPrimary, secondaryLabel, onSecondary }) {
       this.dom.celebrationIcon.textContent = icon || "✨";
       this.dom.celebrationTitle.textContent = title || "太棒了！";
       this.dom.celebrationDesc.textContent = desc || "";
       this.dom.btnCelPrimary.textContent = primaryLabel || "好的！";
       this.celebrationHandlers.primary = onPrimary || null;
-
       if (secondaryLabel) {
         this.dom.btnCelSecondary.textContent = secondaryLabel;
         this.dom.btnCelSecondary.classList.remove("hidden");
@@ -2224,14 +2401,12 @@
       this.dom.celebrationModal.classList.remove("hidden");
     },
 
-    /* -------------------- 家长成长中心 -------------------- */
     openParentModal() {
       const rec = StorageManager.ensureTodayRecord(this.state);
       this.dom.pTotalSnow.textContent = `${this.state.snowCoins} / 共${this.state.totalSnowflakes}❄️`;
       this.dom.pTotalDays.textContent = `${this.state.checkInDates.length} 天`;
       this.dom.pMapDone.textContent = `${this.state.adventure.clearedDays.length} / 21`;
-      const acc = rec.answered > 0 ? Math.round((rec.correct / rec.answered) * 100) : 100;
-      this.dom.pAccuracy.textContent = `${acc}%`;
+      this.dom.pAccuracy.textContent = `${rec.answered > 0 ? Math.round((rec.correct / rec.answered) * 100) : 100}%`;
       this.dom.pWrongNum.textContent = String(this.state.wrongIds.length);
 
       const checkSet = new Set(this.state.checkInDates);
@@ -2241,12 +2416,7 @@
         const d = new Date();
         d.setDate(d.getDate() + offset);
         const checked = checkSet.has(StorageManager.getTodayKey(offset));
-        items.push(`
-          <div class="cal-day ${checked ? "checked" : ""} ${offset === 0 ? "today" : ""}">
-            <span>周${wk[d.getDay()]}</span>
-            <span>${checked ? "❄️" : d.getDate()}</span>
-          </div>
-        `);
+        items.push(`<div class="cal-day ${checked ? "checked" : ""} ${offset === 0 ? "today" : ""}"><span>周${wk[d.getDay()]}</span><span>${checked ? "❄️" : d.getDate()}</span></div>`);
       }
       this.dom.checkinCalendar.innerHTML = items.join("");
       this.dom.parentModal.classList.remove("hidden");

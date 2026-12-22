@@ -24,26 +24,47 @@ window.SNOWMAN_DATA = (function () {
     { id: "lantern", name: "许愿小灯笼", shortName: "灯笼", emoji: "🏮", praise: "小灯笼点亮全场！你是最棒的一年级小勇士！" }
   ];
 
-  /* ==================== 冰雪小镇建筑 & 雪人换装商店 ==================== */
+  /* ==================== 火箭建造 6 大部件 & 5 大探索星球 & 8 枚荣誉勋章 ==================== */
+  const ROCKET_PARTS = [
+    { id: "pad",    name: "冰雪发射台", emoji: "🏗️", price: 6,  desc: "稳稳托起火箭的冰晶基座" },
+    { id: "engine", name: "火焰推进器", emoji: "🔥", price: 8,  desc: "超级喷射引擎，轰隆点火！" },
+    { id: "body",   name: "雪花燃料舱", emoji: "🔋", price: 10, desc: "装满学习雪花的能量大舱" },
+    { id: "wings",  name: "星光平衡翼", emoji: "🪽", price: 10, desc: "穿越云层稳稳飞行的双翼" },
+    { id: "cabin",  name: "雪人驾驶舱", emoji: "🪟", price: 12, desc: "小雪人队长坐进去看星空！" },
+    { id: "nose",   name: "极光导航头", emoji: "🔺", price: 14, desc: "装上尖顶，准备 3-2-1 发射！" }
+  ];
+
+  const PLANETS = [
+    { id: "p1", name: "冰晶月球",   emoji: "🌕", color: "#ffe066", badge: "登月小勇士", desc: "第一颗星球！在冰晶月球插上你的胜利小旗！" },
+    { id: "p2", name: "棉花糖火星", emoji: "🍬", color: "#ff8787", badge: "火星探险家", desc: "飘满甜甜雪花的粉色星球，算术高手专属！" },
+    { id: "p3", name: "彩虹光环星", emoji: "🪐", color: "#74c0fc", badge: "星环领航员", desc: "围着七彩冰环转圈的奇妙星球！" },
+    { id: "p4", name: "极光水晶星", emoji: "💎", color: "#63e6be", badge: "极光守护者", desc: "闪耀极光的智慧水晶世界！" },
+    { id: "p5", name: "寒假王者星", emoji: "👑", color: "#ffd43b", badge: "冰雪宇航王", desc: "最闪耀的终极星球，一年级学霸荣耀！" }
+  ];
+
+  const ACHIEVEMENTS = [
+    { id: "ach_first",   emoji: "🌟", name: "寒假启航",   desc: "完成第 1 项每日任务",         check: (s) => Object.values(s.adventure.dailyProgress || {}).some((a) => a.length > 0) || s.totalSnowflakes >= 2 },
+    { id: "ach_day1",    emoji: "📅", name: "首日满星",   desc: "完成一整天 45 分钟 5 项任务",  check: (s) => (s.adventure.clearedDays || []).length >= 1 },
+    { id: "ach_streak3", emoji: "🔥", name: "坚持小标兵", desc: "累计打卡达到 3 天",           check: (s) => (s.checkInDates || []).length >= 3 },
+    { id: "ach_visual",  emoji: "🎬", name: "图解小博士", desc: "学完任意 1 节动画图解课",      check: (s) => (s.visualCompleted || []).length >= 1 },
+    { id: "ach_boss",    emoji: "👹", name: "雪怪克星",   desc: "成功打败 1 次雪怪 BOSS",       check: (s) => (s.stats?.bossWins || 0) >= 1 },
+    { id: "ach_rocket",  emoji: "🚀", name: "小小宇航员", desc: "亲手建造并发射 1 枚火箭",      check: (s) => (s.rocket?.launchedPlanets || []).length >= 1 },
+    { id: "ach_pet",     emoji: "🥚", name: "雪灵守护者", desc: "将小雪灵培养至第 2 阶段以上",  check: (s) => (s.pet?.exp || 0) >= 25 },
+    { id: "ach_rich",    emoji: "❄️", name: "雪花收藏家", desc: "累计收集 50 朵雪花",          check: (s) => (s.totalSnowflakes || 0) >= 50 }
+  ];
+
+  /* ==================== 雪人宇航员装扮 & 火箭涂装（支持兑换 & 盲盒扭蛋） ==================== */
   const SHOP_ITEMS = [
-    // 雪人帽子装扮 (slot: 'hat')
-    { id: "hat_default", type: "hat", name: "经典小红帽", emoji: "🎅", price: 0, rarity: "基础", desc: "温暖又经典的冬日红绒帽" },
-    { id: "hat_bunny",   type: "hat", name: "萌兔耳暖帽", emoji: "🐰", price: 8, rarity: "可爱", desc: "软乎乎的长兔耳朵，随风轻轻摆" },
-    { id: "hat_astro",   type: "hat", name: "小小宇航盔", emoji: "👩‍🚀", price: 14, rarity: "稀有", desc: "戴上透明宇航面罩，飞向冰雪星空" },
-    { id: "hat_crown",   type: "hat", name: "冰雪金皇冠", emoji: "👑", price: 20, rarity: "传说", desc: "寒假学霸专属的闪亮星星皇冠" },
-
-    // 雪人披风/围巾装扮 (slot: 'wear')
-    { id: "wear_default", type: "wear", name: "彩条小围巾", emoji: "🧣", price: 0, rarity: "基础", desc: "松绿配金条，暖暖护脖子" },
-    { id: "wear_cape",    type: "wear", name: "英雄红披风", emoji: "🦸", price: 12, rarity: "稀有", desc: "迎风飘扬的小英雄披风" },
-    { id: "wear_bowtie",  type: "wear", name: "派对蝴蝶结", emoji: "🎀", price: 10, rarity: "可爱", desc: "喜庆可爱的红宝石蝴蝶结" },
-
-    // 冰雪小镇建筑与伙伴 (type: 'town'，可同时摆放展示)
-    { id: "town_penguin", type: "town", name: "小企鹅伙伴", emoji: "🐧", price: 8,  rarity: "可爱", desc: "摇摇摆摆来陪小雪人玩耍啦" },
-    { id: "town_tree",    type: "town", name: "星光圣诞树", emoji: "🎄", price: 10, rarity: "可爱", desc: "挂满彩灯的小松树，晚上会发光" },
-    { id: "town_fox",     type: "town", name: "雪地小狐狸", emoji: "🦊", price: 12, rarity: "稀有", desc: "毛茸茸的小狐狸蹲在雪坡听你背诗" },
-    { id: "town_slide",   type: "town", name: "冰雕小滑梯", emoji: "🛝", price: 15, rarity: "稀有", desc: "晶莹剔透的冰滑梯，嗖地滑下来" },
-    { id: "town_cabin",   type: "town", name: "热可可小屋", emoji: "🏠", price: 18, rarity: "史诗", desc: "冒着温暖炊烟的童话木屋" },
-    { id: "town_aurora",  type: "town", name: "梦幻极光夜", emoji: "🌌", price: 24, rarity: "传说", desc: "在小镇夜空点亮绚丽的七彩极光！" }
+    { id: "hat_default",   type: "hat",   name: "经典小红帽", emoji: "🎅", price: 0,  rarity: "基础", desc: "温暖又经典的冬日红绒帽" },
+    { id: "hat_astro",     type: "hat",   name: "小小宇航盔", emoji: "👩‍🚀", price: 10, rarity: "热门", desc: "戴上透明宇航面罩，驾驶火箭登月！" },
+    { id: "hat_bunny",     type: "hat",   name: "萌兔耳暖帽", emoji: "🐰", price: 8,  rarity: "可爱", desc: "软乎乎的长兔耳朵，随风轻轻摆" },
+    { id: "hat_crown",     type: "hat",   name: "冰雪金皇冠", emoji: "👑", price: 18, rarity: "传说", desc: "寒假学霸专属的闪亮星星皇冠" },
+    { id: "wear_default",  type: "wear",  name: "彩条小围巾", emoji: "🧣", price: 0,  rarity: "基础", desc: "松绿配金条，暖暖护脖子" },
+    { id: "wear_cape",     type: "wear",  name: "宇航红披风", emoji: "🦸", price: 12, rarity: "稀有", desc: "迎风飘扬的小英雄披风" },
+    { id: "wear_bowtie",   type: "wear",  name: "派对蝴蝶结", emoji: "🎀", price: 10, rarity: "可爱", desc: "喜庆可爱的红宝石蝴蝶结" },
+    { id: "paint_classic", type: "paint", name: "红白航天漆", emoji: "🚀", price: 0,  rarity: "基础", desc: "经典的冰雪航天红白涂装" },
+    { id: "paint_aurora",  type: "paint", name: "极光蓝紫漆", emoji: "🌌", price: 14, rarity: "稀有", desc: "自带极光光泽的梦幻火箭涂装" },
+    { id: "paint_gold",    type: "paint", name: "黄金王者漆", emoji: "✨", price: 20, rarity: "传说", desc: "全宇宙最闪亮的金色火箭！" }
   ];
 
   /* ==================== 魔法雪灵多段进化 ==================== */
@@ -108,39 +129,126 @@ window.SNOWMAN_DATA = (function () {
     { id: "cube",  name: "图形魔方灵", color: "#2ab57d", accent: "#c3fae8", icon: "🧩", trait: "拼图找规律达人" }
   ];
 
-  /* ==================== 21天寒假冰雪探险地图 ==================== */
-  const ADVENTURE_LEVELS = [
-    // 第1周：冰晶森林（上册基础复习）
-    { day: 1,  zone: "冰晶森林", title: "森林雪仗热身", mode: "math_fight",  term: "g1s1", icon: "⛄", boss: false, reward: 5 },
-    { day: 2,  zone: "冰晶森林", title: "寻找森林规律", mode: "drag_puzzle", term: "g1s1", icon: "🧩", boss: false, reward: 5 },
-    { day: 3,  zone: "冰晶森林", title: "冰块拼音配对", mode: "ice_match",   term: "g1s1", icon: "🧊", boss: false, reward: 5 },
-    { day: 4,  zone: "冰晶森林", title: "林间古诗接龙", mode: "poem_chain",  term: "g1s1", icon: "🍡", boss: false, reward: 6 },
-    { day: 5,  zone: "冰晶森林", title: "冰霜小雪怪",   mode: "boss",        term: "g1s1", icon: "👹", boss: true,  reward: 15, bossName: "冰霜小雪怪", bossTaunt: "哼哼！答对错题和复习题才能赶走我！" },
+  /* ==================== 21天寒假每日45分钟任务分配（3节×15分钟护眼规划） ==================== */
+  /* 科学节奏：
+     - 第 1～10 天：一年级上册系统复习（10以内加减法、找规律、拼音识字反义词、上册6首古诗）
+     - 第 11～21 天：一年级下册核心预习（20以内凑十/破十法、平面图形拼组、青字家族与量词、下册古诗）
+     每天严格拆分为 3 个 15 分钟小节（共 5 项具体任务，合计 45 分钟）：
+       · 第1节（15分 · 数学与图解）：任务1 动画图解课(5分) + 任务2 冀教数学实战(10分)
+       · 第2节（15分 · 语文拼读诗）：任务3 冰雪连连看(8分) + 任务4 古诗糖葫芦(7分)
+       · 第3节（15分 · 巩固与养成）：任务5 雪怪巩固/BOSS战(10分) + 自由小镇换装/喂雪灵(5分) */
+  const DAILY_THEMES = [
+    // 第1周 · 冰晶森林（上册基础复习）
+    { day: 1,  zone: "冰晶森林", phase: "上册复习", term: "g1s1", title: "寒假启航 · 10以内加法",    vl: "vl_snowflake", mathMode: "math_fight",  mathTitle: "10以内加法打雪仗",   matchId: "im1", matchTitle: "自然汉字拼音配对",   poemId: "pc1", poemTitle: "《咏鹅》糖葫芦",   boss: false, bossName: "森林小雪怪", reward: 12 },
+    { day: 2,  zone: "冰晶森林", phase: "上册复习", term: "g1s1", title: "森林规律 · 图形排排队",    vl: "vl_shapes",    mathMode: "drag_puzzle", mathTitle: "颜色图形规律拼图",   matchId: "im2", matchTitle: "反义词冰块消消乐",   poemId: "pc2", poemTitle: "《画》糖葫芦",     boss: false, bossName: "图形小雪怪", reward: 12 },
+    { day: 3,  zone: "冰晶森林", phase: "上册复习", term: "g1s1", title: "雪球减法 · 巧算10以内",   vl: "vl_snowflake", mathMode: "math_fight",  mathTitle: "10以内减法打雪仗",   matchId: "im3", matchTitle: "趣味字谜连连看",     poemId: "pc3", poemTitle: "《悯农》糖葫芦",   boss: false, bossName: "减法小雪怪", reward: 12 },
+    { day: 4,  zone: "冰晶森林", phase: "上册复习", term: "g1s1", title: "数字火车 · 递增与递减",    vl: "vl_shapes",    mathMode: "drag_puzzle", mathTitle: "数字规律火车拼图",   matchId: "im4", matchTitle: "翘舌音拼音配对",     poemId: "pc4", poemTitle: "《古朗月行》接龙", boss: false, bossName: "数字小雪怪", reward: 12 },
+    { day: 5,  zone: "冰晶森林", phase: "周测BOSS", term: "g1s1", title: "第1周总结 · 击退冰霜雪怪", vl: "vl_snowflake", mathMode: "math_fight",  mathTitle: "上册加减混合冲刺",   matchId: "im1", matchTitle: "第1周拼音大复盘",    poemId: "pc5", poemTitle: "《风》糖葫芦",     boss: true,  bossName: "冰霜大雪怪", reward: 20 },
 
-    // 第2周：算术雪坡（巩固提升）
-    { day: 6,  zone: "算术雪坡", title: "雪坡连加连减", mode: "math_fight",  term: "g1s1", icon: "⛷️", boss: false, reward: 6 },
-    { day: 7,  zone: "算术雪坡", title: "反义词消消乐", mode: "ice_match",   term: "g1s1", icon: "🧊", boss: false, reward: 6 },
-    { day: 8,  zone: "算术雪坡", title: "数字火车拼图", mode: "drag_puzzle", term: "g1s1", icon: "🧩", boss: false, reward: 6 },
-    { day: 9,  zone: "算术雪坡", title: "雪坡对诗挑战", mode: "poem_chain",  term: "g1s1", icon: "🍡", boss: false, reward: 6 },
-    { day: 10, zone: "算术雪坡", title: "算术雪球怪",   mode: "boss",        term: "all",  icon: "👾", boss: true,  reward: 16, bossName: "算术雪球怪", bossTaunt: "接招吧！我把错题藏在雪球里啦！" },
+    // 第2周 · 算术雪坡（上册综合拔高）
+    { day: 6,  zone: "算术雪坡", phase: "上册巩固", term: "g1s1", title: "连加连减 · 算术雪坡",      vl: "vl_make_ten",  mathMode: "math_fight",  mathTitle: "连加连减打雪仗",     matchId: "im2", matchTitle: "反义词速配挑战",     poemId: "pc1", poemTitle: "复习《咏鹅》朗读", boss: false, bossName: "雪坡小雪怪", reward: 13 },
+    { day: 7,  zone: "算术雪坡", phase: "上册巩固", term: "g1s1", title: "果盘规律 · 逻辑小侦探",    vl: "vl_shapes",    mathMode: "drag_puzzle", mathTitle: "周期规律拖拽拼图",   matchId: "im3", matchTitle: "合体字谜消消乐",     poemId: "pc2", poemTitle: "复习《画》朗读",   boss: false, bossName: "逻辑小雪怪", reward: 13 },
+    { day: 8,  zone: "算术雪坡", phase: "上册巩固", term: "g1s1", title: "未知加数 · 寻找好朋友",    vl: "vl_make_ten",  mathMode: "math_fight",  mathTitle: "凑十与未知数挑战",   matchId: "im4", matchTitle: "易错声调拼音配对",   poemId: "pc3", poemTitle: "复习《悯农》朗读", boss: false, bossName: "凑十小雪怪", reward: 13 },
+    { day: 9,  zone: "算术雪坡", phase: "上册巩固", term: "g1s1", title: "立体图形 · 滚一滚拼一拼",  vl: "vl_shapes",    mathMode: "drag_puzzle", mathTitle: "规律与图形综合拼图", matchId: "im1", matchTitle: "看字选音大闯关",     poemId: "pc4", poemTitle: "复习《古朗月行》", boss: false, bossName: "积木小雪怪", reward: 13 },
+    { day: 10, zone: "算术雪坡", phase: "周测BOSS", term: "g1s1", title: "第2周总结 · 上册满星决战", vl: "vl_make_ten",  mathMode: "math_fight",  mathTitle: "上册数学满分冲刺",   matchId: "im3", matchTitle: "上册语文词句总复习", poemId: "pc5", poemTitle: "复习《风》接龙",   boss: true,  bossName: "算术雪球王", reward: 22 },
 
-    // 第3周：拼音冰屋（上册冲刺 + 下册预习开启）
-    { day: 11, zone: "拼音冰屋", title: "凑十法初体验", mode: "math_fight",  term: "g1s2", icon: "🎯", boss: false, reward: 7 },
-    { day: 12, zone: "拼音冰屋", title: "平面图形拼组", mode: "drag_puzzle", term: "g1s2", icon: "📐", boss: false, reward: 7 },
-    { day: 13, zone: "拼音冰屋", title: "青字家族配对", mode: "ice_match",   term: "g1s2", icon: "🐸", boss: false, reward: 7 },
-    { day: 14, zone: "拼音冰屋", title: "预习《春晓》", mode: "poem_chain",  term: "g1s2", icon: "🌸", boss: false, reward: 7 },
-    { day: 15, zone: "拼音冰屋", title: "顽皮拼音怪",   mode: "boss",        term: "all",  icon: "😈", boss: true,  reward: 18, bossName: "顽皮拼音怪", bossTaunt: "下册预习开始啦，敢不敢挑战我？" },
+    // 第3周 · 拼音冰屋（一年级下册正式预习）
+    { day: 11, zone: "拼音冰屋", phase: "下册预习", term: "g1s2", title: "下册启航 · 9加几凑十法",   vl: "vl_make_ten",  mathMode: "math_fight",  mathTitle: "20以内进位打雪仗",   matchId: "im6", matchTitle: "《春夏秋冬》连连看", poemId: "pc6", poemTitle: "预习《春晓》接龙", boss: false, bossName: "春风小雪怪", reward: 14 },
+    { day: 12, zone: "拼音冰屋", phase: "下册预习", term: "g1s2", title: "平面图形 · 三角拼正方",    vl: "vl_shapes",    mathMode: "drag_puzzle", mathTitle: "平面图形拖拽拼组",   matchId: "im5", matchTitle: "《小青蛙》青字家族", poemId: "pc7", poemTitle: "预习《静夜思》",   boss: false, bossName: "几何小雪怪", reward: 14 },
+    { day: 13, zone: "拼音冰屋", phase: "下册预习", term: "g1s2", title: "8加几7加几 · 凑十进阶",    vl: "vl_make_ten",  mathMode: "math_fight",  mathTitle: "进位加法连击挑战",   matchId: "im7", matchTitle: "下册常用量词配对",   poemId: "pc8", poemTitle: "预习《寻隐者不遇》", boss: false, bossName: "量词小雪怪", reward: 14 },
+    { day: 14, zone: "拼音冰屋", phase: "下册预习", term: "g1s2", title: "雪屋拼合 · 图形创意课",    vl: "vl_shapes",    mathMode: "drag_puzzle", mathTitle: "正方形与长方形拼合", matchId: "im5", matchTitle: "偏旁部首火眼金睛",   poemId: "pc6", poemTitle: "背诵《春晓》巩固", boss: false, bossName: "偏旁小雪怪", reward: 14 },
+    { day: 15, zone: "拼音冰屋", phase: "周测BOSS", term: "g1s2", title: "第3周总结 · 顽皮拼音怪",   vl: "vl_snowflake", mathMode: "math_fight",  mathTitle: "下册进位加法小测",   matchId: "im6", matchTitle: "四季与青字综合配对", poemId: "pc7", poemTitle: "背诵《静夜思》巩固", boss: true,  bossName: "顽皮拼音怪", reward: 24 },
 
-    // 第4周：极光雪山（下册预习通关）
-    { day: 16, zone: "极光雪山", title: "破十法打雪仗", mode: "math_fight",  term: "g1s2", icon: "❄️", boss: false, reward: 8 },
-    { day: 17, zone: "极光雪山", title: "雪屋图形拼合", mode: "drag_puzzle", term: "g1s2", icon: "🏠", boss: false, reward: 8 },
-    { day: 18, zone: "极光雪山", title: "量词四季连连看", mode: "ice_match", term: "g1s2", icon: "🌿", boss: false, reward: 8 },
-    { day: 19, zone: "极光雪山", title: "李白古诗接龙", mode: "poem_chain",  term: "g1s2", icon: "🌙", boss: false, reward: 8 },
-    { day: 20, zone: "极光雪山", title: "诗词大雪怪",   mode: "boss",        term: "g1s2", icon: "👺", boss: true,  reward: 20, bossName: "诗词大雪怪", bossTaunt: "闯过我这关，就能看到极光城堡啦！" },
-
-    // 终极彩蛋关
-    { day: 21, zone: "极光城堡", title: "寒假大满贯王者", mode: "boss",      term: "all",  icon: "🏰", boss: true,  reward: 30, bossName: "冰雪大魔王", bossTaunt: "终极决战！用整个寒假的本领打败我吧！" }
+    // 第4周 · 极光雪山与城堡（下册进阶预习 + 总复习）
+    { day: 16, zone: "极光雪山", phase: "下册进阶", term: "g1s2", title: "破十法 · 20以内退位减",    vl: "vl_make_ten",  mathMode: "math_fight",  mathTitle: "破十法退位打雪仗",   matchId: "im7", matchTitle: "量词搭配大挑战",     poemId: "pc8", poemTitle: "巩固《寻隐者不遇》", boss: false, bossName: "退位小雪怪", reward: 15 },
+    { day: 17, zone: "极光雪山", phase: "下册进阶", term: "g1s2", title: "巧拼圆与屋 · 空间思维",    vl: "vl_shapes",    mathMode: "drag_puzzle", mathTitle: "半圆与小屋拖拽拼图", matchId: "im5", matchTitle: "青字家族速配",       poemId: "pc6", poemTitle: "《春晓》语音跟读", boss: false, bossName: "雪山小雪怪", reward: 15 },
+    { day: 18, zone: "极光雪山", phase: "下册进阶", term: "g1s2", title: "想加算减 · 20以内速算",    vl: "vl_make_ten",  mathMode: "math_fight",  mathTitle: "20以内加减混合战",   matchId: "im6", matchTitle: "春夏秋冬词句配对",   poemId: "pc7", poemTitle: "《静夜思》语音跟读", boss: false, bossName: "速算小雪怪", reward: 15 },
+    { day: 19, zone: "极光雪山", phase: "寒假冲刺", term: "all",  title: "上下册融通 · 图形与规律",  vl: "vl_shapes",    mathMode: "drag_puzzle", mathTitle: "规律+图形双拼挑战",  matchId: "im2", matchTitle: "反义词与量词大乱斗", poemId: "pc4", poemTitle: "李白古诗双连击",   boss: false, bossName: "极光小雪怪", reward: 15 },
+    { day: 20, zone: "极光雪山", phase: "周测BOSS", term: "all",  title: "第4周总结 · 诗词大雪怪",   vl: "vl_snowflake", mathMode: "math_fight",  mathTitle: "全寒假口算巅峰战",   matchId: "im5", matchTitle: "全寒假识字拼音总测", poemId: "pc8", poemTitle: "下册古诗全通关",   boss: true,  bossName: "诗词大雪怪", reward: 26 },
+    { day: 21, zone: "极光城堡", phase: "收官盛典", term: "all",  title: "第21天 · 冰雪王国大满贯",  vl: "vl_make_ten",  mathMode: "math_fight",  mathTitle: "一年级王者综合算术", matchId: "im6", matchTitle: "一年级王者语文配对", poemId: "pc7", poemTitle: "寒假古诗收官朗诵", boss: true,  bossName: "冰雪大魔王", reward: 35 }
   ];
+
+  const VL_TITLE_MAP = {
+    vl_make_ten: "凑十法动画图解",
+    vl_shapes: "平面图形魔法拼合",
+    vl_snowflake: "小雪花诞生科普图解"
+  };
+
+  // 将每日主题展开为标准 3 节（每节 15 分钟，共 45 分钟，5 项具体可勾选任务）
+  const ADVENTURE_LEVELS = DAILY_THEMES.map((d) => ({
+    ...d,
+    icon: d.boss ? (d.day === 21 ? "🏰" : "👹") : (d.mathMode === "math_fight" ? "⛄" : "🧩"),
+    bossTaunt: d.boss
+      ? `第 ${d.day} 天终极挑战！打败我就能抱走大宝箱和免费扭蛋券！`
+      : `我是${d.bossName}，把今天的错题和重点都答对才能赶走我哦！`,
+    tasks: [
+      {
+        id: "t1_visual",
+        section: 1,
+        sectionTitle: "第1节 · 数学与图解 (15分钟)",
+        minutes: 5,
+        icon: "🎬",
+        kind: "visual",
+        lessonId: d.vl,
+        title: `图解微课：${VL_TITLE_MAP[d.vl]}`,
+        sub: "看分步动画 + 听讲解 + 动手试滑块"
+      },
+      {
+        id: "t2_math",
+        section: 1,
+        sectionTitle: "第1节 · 数学与图解 (15分钟)",
+        minutes: 10,
+        icon: d.mathMode === "math_fight" ? "⛄" : "🧩",
+        kind: "quiz",
+        mode: d.mathMode,
+        term: d.term,
+        count: 4,
+        title: `冀教数学：${d.mathTitle}`,
+        sub: d.mathMode === "math_fight" ? "完成 4 题算术打雪仗，触发连击加币" : "完成 4 题手指拖拽拼图，锻炼空间与规律"
+      },
+      {
+        id: "t3_match",
+        section: 2,
+        sectionTitle: "第2节 · 语文拼读与古诗 (15分钟)",
+        minutes: 8,
+        icon: "🧊",
+        kind: "quiz",
+        mode: "ice_match",
+        term: d.term,
+        preferredId: d.matchId,
+        count: 2,
+        title: `统编语文：${d.matchTitle}`,
+        sub: "完成 2 轮冰雪连连看，巩固拼音识字"
+      },
+      {
+        id: "t4_poem",
+        section: 2,
+        sectionTitle: "第2节 · 语文拼读与古诗 (15分钟)",
+        minutes: 7,
+        icon: "🍡",
+        kind: "quiz",
+        mode: "poem_chain",
+        term: d.term,
+        preferredId: d.poemId,
+        count: 2,
+        title: `古诗接龙：${d.poemTitle}`,
+        sub: "串出古诗糖葫芦并跟着语音大声朗读"
+      },
+      {
+        id: "t5_boss",
+        section: 3,
+        sectionTitle: "第3节 · 错题雪怪巩固 & 造火箭奖励 (15分钟)",
+        minutes: 15,
+        icon: d.boss ? "👹" : "🛡️",
+        kind: "boss",
+        term: d.term,
+        bossName: d.bossName,
+        isMajorBoss: d.boss,
+        title: d.boss ? `周测 BOSS：打败${d.bossName}` : `每日巩固：赶走${d.bossName}`,
+        sub: "优先清空错题本（10分）+ 去航天基地造火箭看勋章（5分）"
+      }
+    ]
+  }));
 
   /* ==================== 4大微游戏题库 ==================== */
   const QUESTION_BANK = {
@@ -602,6 +710,9 @@ window.SNOWMAN_DATA = (function () {
     DAILY_GOAL_SECONDS,
     EYE_REST_INTERVAL_SECONDS,
     SNOWMAN_PARTS,
+    ROCKET_PARTS,
+    PLANETS,
+    ACHIEVEMENTS,
     SHOP_ITEMS,
     PET_STAGES,
     PET_FORMS,

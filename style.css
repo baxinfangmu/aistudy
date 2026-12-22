@@ -140,11 +140,51 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .hero-sub { margin: 0; font-size: 0.78rem; color: var(--ink-secondary); line-height: 1.4; }
 .boss-pill-btn {
-  padding: 6px 10px; border-radius: var(--radius-pill);
+  padding: 5px 10px; border-radius: var(--radius-pill);
   background: #fff0f2; color: #c9303d; border: 1px solid rgba(232, 72, 85, 0.25);
   font-size: 0.72rem; font-weight: 800; white-space: nowrap; flex-shrink: 0;
 }
 .boss-pill-btn:active { transform: scale(0.95); }
+
+/* 每日 45 分钟三节任务清单 */
+.day-switcher-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.day-switcher-center { flex: 1; text-align: center; min-width: 0; }
+.day-nav-btn {
+  width: 34px; height: 34px; border-radius: 12px;
+  background: #ffffff; border: 1px solid var(--border-soft);
+  font-size: 0.85rem; font-weight: 900; color: var(--accent-sky); flex-shrink: 0;
+}
+.day-nav-btn:disabled { opacity: 0.35; cursor: default; }
+.day-progress-summary { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 2px; }
+.day-progress-text { font-size: 0.76rem; font-weight: 800; color: var(--ink-secondary); }
+
+.daily-schedule-list { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+.schedule-section-group { display: flex; flex-direction: column; gap: 6px; }
+.schedule-sec-header {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 0.74rem; font-weight: 900; color: #2068ad;
+  padding: 3px 8px; border-radius: 8px; background: rgba(46, 139, 232, 0.09);
+}
+.schedule-task-item {
+  width: 100%; text-align: left; padding: 10px 11px; border-radius: 15px;
+  background: #ffffff; border: 1.5px solid var(--border-soft);
+  display: flex; align-items: center; gap: 10px; transition: transform 0.14s ease, border-color 0.2s ease;
+}
+.schedule-task-item:active { transform: scale(0.985); }
+.schedule-task-item.is-done { background: #f2fbf6; border-color: rgba(42, 157, 111, 0.32); }
+.schedule-task-item.is-next { border-color: var(--accent-orange); box-shadow: 0 4px 14px rgba(255, 122, 61, 0.14); }
+.st-icon {
+  width: 38px; height: 38px; border-radius: 12px; background: var(--surface-soft);
+  display: flex; align-items: center; justify-content: center; font-size: 1.25rem; flex-shrink: 0;
+}
+.schedule-task-item.is-done .st-icon { background: #dcf6e8; }
+.st-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.st-title-row { display: flex; align-items: center; gap: 6px; }
+.st-title { font-size: 0.85rem; font-weight: 800; color: var(--ink-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-min { font-size: 0.65rem; font-weight: 800; padding: 1px 6px; border-radius: var(--radius-pill); background: #eef6ff; color: #1f6cb8; flex-shrink: 0; }
+.st-sub { font-size: 0.69rem; color: var(--ink-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-status { font-size: 0.72rem; font-weight: 800; padding: 4px 8px; border-radius: var(--radius-pill); background: #fff3e8; color: #d65a18; flex-shrink: 0; }
+.schedule-task-item.is-done .st-status { background: #dff7eb; color: #1a7c54; }
 
 .term-filter { display: inline-flex; padding: 3px; border-radius: var(--radius-pill); background: rgba(255, 255, 255, 0.88); border: 1px solid var(--border-soft); }
 .term-tab, .shop-tab {
@@ -292,7 +332,143 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .vl-sources-box summary { font-weight: 800; cursor: pointer; }
 .vl-sources-box p { margin: 5px 0 0; line-height: 1.45; }
 
-/* ==================== TAB 3: ⛄ 冰雪小镇 & 换装 & 商店 ==================== */
+/* ==================== TAB 3: 🚀 冰雪航天基地 & 荣誉勋章馆 ==================== */
+.rocket-stage-card {
+  background: linear-gradient(180deg, #e7f4ff 0%, #f8fcff 58%, #ffffff 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.95); border-radius: var(--radius-xl);
+  padding: 14px; box-shadow: var(--shadow-card); position: relative; overflow: hidden;
+}
+.planets-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: 8px 0; }
+.planet-chip {
+  padding: 5px 3px; border-radius: 11px; background: #eef5fc;
+  border: 1px solid var(--border-soft); text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  font-size: 0.62rem; color: var(--ink-muted);
+}
+.planet-chip .pl-emoji { font-size: 1.05rem; filter: grayscale(0.9); opacity: 0.55; }
+.planet-chip.is-target { background: #e8f4ff; border-color: var(--accent-sky); color: #1964b0; font-weight: 800; }
+.planet-chip.is-target .pl-emoji { filter: none; opacity: 1; }
+.planet-chip.is-conquered { background: #fff7dc; border-color: rgba(255, 184, 0, 0.55); color: #9c5b00; font-weight: 800; }
+.planet-chip.is-conquered .pl-emoji { filter: none; opacity: 1; }
+
+.rocket-canvas-wrap { position: relative; width: 100%; max-width: 340px; margin: 0 auto; overflow: hidden; border-radius: 18px; }
+.rocket-scene-svg { width: 100%; height: auto; display: block; border-radius: 18px; }
+
+.launch-countdown {
+  position: absolute; inset: 0; z-index: 6;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 4.5rem; font-weight: 900; color: #ffe066;
+  text-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+  pointer-events: none; animation: popIn 0.3s ease;
+}
+
+/* 火箭未装配（科幻虚线蓝图）vs 已装配（红白/极光/黄金涂装） */
+.rocket-part { transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1.4, 0.36, 1); transform-box: fill-box; transform-origin: center; }
+.rocket-part:not(.is-built) .rp-body,
+.rocket-part:not(.is-built) .rp-nose,
+.rocket-part:not(.is-built) .rp-wing,
+.rocket-part:not(.is-built) .rp-metal,
+.rocket-part:not(.is-built) .rp-accent,
+.rocket-part:not(.is-built) .rp-window,
+.rocket-part:not(.is-built) .rp-tip,
+.rocket-part:not(.is-built) .rp-pad,
+.rocket-part:not(.is-built) .rp-pad-leg {
+  fill: rgba(145, 200, 255, 0.14); stroke: #7cc0ff; stroke-width: 2; stroke-dasharray: 5 4;
+}
+.rocket-part:not(.is-built) .rp-antenna,
+.rocket-part:not(.is-built) .rp-tower { stroke: #7cc0ff; stroke-dasharray: 5 4; }
+.rocket-part:not(.is-built) .rp-detail { opacity: 0; }
+
+/* 默认红白航天涂装 */
+.rocket-part.is-built .rp-body { fill: #ffffff; stroke: #c5daf0; stroke-width: 2; }
+.rocket-part.is-built .rp-nose { fill: #e84855; stroke: #ba2c38; stroke-width: 2; }
+.rocket-part.is-built .rp-wing { fill: #ff7a3d; stroke: #d6551b; stroke-width: 2; }
+.rocket-part.is-built .rp-metal { fill: #6c849e; stroke: #475d75; stroke-width: 2; }
+.rocket-part.is-built .rp-accent { fill: #ffb800; }
+.rocket-part.is-built .rp-window { fill: #9ad8ff; stroke: #3b8ee2; stroke-width: 3; }
+.rocket-part.is-built .rp-antenna { stroke: #ffd166; }
+.rocket-part.is-built .rp-tip { fill: #ff7a3d; }
+.rocket-part.is-built .rp-pad { fill: #7fb8eb; stroke: #3b7ec2; stroke-width: 2; }
+.rocket-part.is-built .rp-pad-leg { fill: #5889ba; }
+.rocket-part.is-built .rp-tower { stroke: #9cc6ee; }
+.rocket-part.is-built .rp-detail { opacity: 1; }
+
+/* 极光蓝紫涂装 */
+.paint-aurora .rocket-part.is-built .rp-body { fill: #e8f4ff; stroke: #7f7fd5; }
+.paint-aurora .rocket-part.is-built .rp-nose { fill: #6c5ce7; stroke: #4834d4; }
+.paint-aurora .rocket-part.is-built .rp-wing { fill: #00cec9; stroke: #00a8a3; }
+
+/* 黄金王者涂装 */
+.paint-gold .rocket-part.is-built .rp-body { fill: #fff6cc; stroke: #e6a800; }
+.paint-gold .rocket-part.is-built .rp-nose { fill: #ffb800; stroke: #c98600; }
+.paint-gold .rocket-part.is-built .rp-wing { fill: #ff7a3d; stroke: #c9551c; }
+
+.rocket-part.just-built { animation: partLightUp 0.8s cubic-bezier(0.22, 1.5, 0.36, 1); }
+
+/* 发射震动 + 火箭轰隆冲向云霄动画 */
+.rocket-ship-group.rumble { animation: rocketRumble 0.14s linear infinite; }
+@keyframes rocketRumble { 0% { transform: translate(-2px, 0); } 50% { transform: translate(2px, 1px); } 100% { transform: translate(-2px, 0); } }
+.rocket-ship-group.liftoff { animation: rocketLiftoff 1.6s cubic-bezier(0.45, 0.02, 0.85, 0.25) forwards; }
+@keyframes rocketLiftoff {
+  0% { transform: translateY(0); }
+  20% { transform: translateY(-10px); }
+  100% { transform: translateY(-290px); opacity: 0.2; }
+}
+.rocket-flame { animation: flameFlicker 0.12s ease-in-out infinite alternate; transform-origin: 195px 218px; }
+@keyframes flameFlicker { from { transform: scaleY(0.88); } to { transform: scaleY(1.18); } }
+
+.rocket-cta-stack { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.launch-ready-btn {
+  background: linear-gradient(135deg, #ff5e57 0%, #ff9f1c 100%) !important;
+  box-shadow: 0 5px 0 #c0392b, 0 10px 22px rgba(255, 94, 87, 0.34) !important;
+  animation: pulseLaunch 1.5s ease-in-out infinite;
+}
+@keyframes pulseLaunch { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.02); } }
+
+.cert-btn {
+  flex: 1; padding: 11px 12px; border-radius: 15px;
+  background: linear-gradient(135deg, #ffd166 0%, #ffb800 100%);
+  color: #6b3c00; font-size: 0.88rem; font-weight: 900;
+  box-shadow: 0 5px 0 #d18c00;
+}
+.cert-btn:active { transform: translateY(2px); box-shadow: 0 3px 0 #d18c00; }
+
+/* 8 枚荣誉勋章墙 */
+.medals-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+.medal-card {
+  padding: 9px 4px; border-radius: 14px; background: #f2f7fc;
+  border: 1.5px solid var(--border-soft); text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  font-size: 0.68rem; color: var(--ink-muted);
+}
+.medal-card .m-emoji { font-size: 1.45rem; filter: grayscale(1); opacity: 0.4; }
+.medal-card.unlocked {
+  background: linear-gradient(180deg, #fffdf0 0%, #fff4cc 100%);
+  border-color: rgba(255, 184, 0, 0.55); color: #8c5200; font-weight: 800;
+  box-shadow: 0 4px 12px rgba(255, 184, 0, 0.14);
+}
+.medal-card.unlocked .m-emoji { filter: none; opacity: 1; }
+
+/* 寒假荣誉奖状卡片 */
+.cert-card {
+  width: min(92vw, 390px); background: linear-gradient(180deg, #fffdf5 0%, #fff8df 100%);
+  border: 4px double #e6a800; border-radius: 24px;
+  padding: 20px 18px 18px; text-align: center; margin: auto;
+  box-shadow: 0 18px 46px rgba(22, 42, 68, 0.34);
+  animation: popIn 0.3s cubic-bezier(0.22, 1.45, 0.36, 1);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.cert-ribbon { font-size: 0.85rem; font-weight: 900; color: #b86b00; letter-spacing: 0.06em; }
+.cert-title { margin: 0; font-size: 1.32rem; font-weight: 900; color: #7a4200; }
+.cert-rank-badge { margin: 0 auto; padding: 4px 12px; border-radius: var(--radius-pill); background: #ffe49c; color: #7a4200; font-size: 0.8rem; font-weight: 900; }
+.cert-body { margin: 0; font-size: 0.84rem; color: #6e4e20; line-height: 1.5; }
+.cert-stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.cert-stat-box { background: rgba(255, 255, 255, 0.85); border: 1px solid rgba(230, 168, 0, 0.3); border-radius: 12px; padding: 8px 4px; display: flex; flex-direction: column; gap: 2px; }
+.cert-stat-box span { font-size: 0.66rem; color: #8c6429; }
+.cert-stat-box strong { font-size: 1rem; font-weight: 900; color: #7a4200; }
+.cert-medals-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; font-size: 1.35rem; }
+.cert-stamp { margin: 0; font-size: 0.72rem; font-weight: 800; color: #b86b00; }
+
 .snowman-stage {
   background: linear-gradient(180deg, #e7f4ff 0%, #f8fcff 58%, #ffffff 100%);
   border: 1.5px solid rgba(255, 255, 255, 0.95); border-radius: var(--radius-xl);
@@ -300,8 +476,8 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 }
 .stage-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .stage-title-group { display: flex; align-items: center; gap: 7px; }
-.snowman-badge { font-size: 0.7rem; font-weight: 700; padding: 3px 8px; border-radius: var(--radius-pill); background: #fff3d6; color: #b46900; }
-.lit-progress-chip { font-size: 0.75rem; font-weight: 800; padding: 4px 10px; border-radius: var(--radius-pill); background: rgba(46, 139, 232, 0.11); color: #2068ad; }
+.snowman-badge { font-size: 0.7rem; font-weight: 700; padding: 3px 8px; border-radius: var(--radius-pill); background: #fff3d6; color: #b46900; white-space: nowrap; flex-shrink: 0; }
+.lit-progress-chip { font-size: 0.74rem; font-weight: 800; padding: 4px 9px; border-radius: var(--radius-pill); background: rgba(46, 139, 232, 0.11); color: #2068ad; white-space: nowrap; flex-shrink: 0; }
 
 .snowman-bubble {
   margin: 10px auto 4px; max-width: 94%; padding: 8px 12px; border-radius: 15px;
