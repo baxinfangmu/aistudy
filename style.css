@@ -193,31 +193,15 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .st-status { font-size: 0.72rem; font-weight: 800; padding: 4px 8px; border-radius: var(--radius-pill); background: #fff3e8; color: #d65a18; flex-shrink: 0; }
 .schedule-task-item.is-done .st-status { background: #dff7eb; color: #1a7c54; }
 
-.term-filter { display: inline-flex; padding: 3px; border-radius: var(--radius-pill); background: rgba(255, 255, 255, 0.88); border: 1px solid var(--border-soft); }
-.term-tab, .shop-tab {
+.term-filter { display: inline-flex; flex-shrink: 0; padding: 3px; border-radius: var(--radius-pill); background: rgba(255, 255, 255, 0.88); border: 1px solid var(--border-soft); }
+.shop-tab {
   padding: 4px 10px; border-radius: var(--radius-pill);
   font-size: 0.72rem; font-weight: 700; color: var(--ink-secondary);
+  white-space: nowrap;
 }
-.term-tab.active, .shop-tab.active {
+.shop-tab.active {
   background: var(--accent-sky); color: #ffffff; box-shadow: 0 2px 8px rgba(46, 139, 232, 0.26);
 }
-
-.minigame-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
-.mg-card {
-  text-align: left; padding: 12px; border-radius: var(--radius-lg);
-  background: #ffffff; border: 1px solid var(--border-soft); box-shadow: var(--shadow-soft);
-  display: flex; flex-direction: column; gap: 3px; transition: transform 0.14s ease;
-}
-.mg-card:active { transform: scale(0.97); }
-.mg-emoji { font-size: 1.55rem; line-height: 1.1; }
-.mg-title { font-size: 0.92rem; font-weight: 900; color: var(--ink-primary); }
-.mg-sub { font-size: 0.7rem; color: var(--ink-secondary); }
-.mg-fight { background: linear-gradient(145deg, #ffffff 0%, #ecf6ff 100%); }
-.mg-puzzle { background: linear-gradient(145deg, #ffffff 0%, #fff6e8 100%); }
-.mg-match { background: linear-gradient(145deg, #ffffff 0%, #ebfbf3 100%); }
-.mg-poem { background: linear-gradient(145deg, #ffffff 0%, #fff0f4 100%); }
-.mg-english { background: linear-gradient(145deg, #ffffff 0%, #f1f0ff 100%); }
-.mg-write { background: linear-gradient(145deg, #ffffff 0%, #fff9e6 100%); }
 
 .map-progress-chip { font-size: 0.76rem; font-weight: 700; color: #2068ad; background: rgba(46, 139, 232, 0.1); padding: 3px 9px; border-radius: var(--radius-pill); }
 
@@ -445,8 +429,8 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 }
 .cert-btn:active { transform: translateY(2px); box-shadow: 0 3px 0 #d18c00; }
 
-/* 9 枚荣誉勋章墙 */
-.medals-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+/* 8 枚荣誉勋章墙 */
+.medals-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
 .medal-card {
   padding: 9px 4px; border-radius: 14px; background: #f2f7fc;
   border: 1.5px solid var(--border-soft); text-align: center;
@@ -827,74 +811,6 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   color: #ffffff; transform: scale(1.08); box-shadow: 0 4px 10px rgba(232, 72, 85, 0.3);
 }
 .poem-pool-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
-
-/* 微游戏 5：🇬🇧 每日趣味英语听音卡 */
-.en-card {
-  width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px;
-}
-.en-play-btn {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 10px 20px; border-radius: var(--radius-pill);
-  background: linear-gradient(135deg, #4f8ef7 0%, #3a72e8 100%);
-  color: #ffffff; font-size: 1rem; font-weight: 900;
-  box-shadow: 0 5px 0 #2653b8;
-}
-.en-play-btn:active { transform: translateY(2px); box-shadow: 0 3px 0 #2653b8; }
-.en-word-big { font-size: 2rem; font-weight: 900; letter-spacing: 0.03em; color: #1f3c68; }
-.en-phonics-pill {
-  padding: 3px 12px; border-radius: var(--radius-pill);
-  background: #edf2ff; color: #3b5bdb; font-size: 0.8rem; font-weight: 800;
-}
-
-/* 微游戏 6：✍️ 田字格/米字格手指描红练字板 */
-.hw-wrapper {
-  width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px;
-}
-.hw-meta-bar {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px;
-}
-.hw-pinyin-badge {
-  font-size: 1.05rem; font-weight: 900; color: #c9303d;
-  padding: 2px 10px; border-radius: var(--radius-pill); background: #fff0f2;
-}
-.hw-info-tag {
-  font-size: 0.72rem; font-weight: 800; color: var(--ink-secondary);
-  padding: 3px 8px; border-radius: var(--radius-pill); background: #ffffff; border: 1px solid var(--border-soft);
-}
-.hw-order-tip {
-  font-size: 0.76rem; font-weight: 800; color: #9c5b00;
-  background: #fff7dc; padding: 5px 10px; border-radius: 10px; text-align: center;
-}
-.hw-canvas-box {
-  position: relative; width: 226px; height: 226px;
-  border-radius: 14px; background: #fffdf7;
-  border: 3px solid #d9534f;
-  box-shadow: 0 6px 18px rgba(180, 72, 68, 0.14);
-  overflow: hidden;
-}
-.hw-canvas {
-  width: 100%; height: 100%; display: block;
-  touch-action: none; cursor: crosshair;
-}
-.hw-toolbar {
-  width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;
-}
-.ink-dot {
-  width: 28px; height: 28px; border-radius: 50%;
-  border: 2.5px solid #ffffff; box-shadow: 0 0 0 1.5px #cbd5e1;
-}
-.ink-dot.active { box-shadow: 0 0 0 2.5px var(--accent-sky); transform: scale(1.1); }
-.hw-clear-btn {
-  padding: 7px 12px; border-radius: 12px; background: #ffffff;
-  border: 1.5px solid var(--border-soft); font-size: 0.8rem; font-weight: 800; color: var(--ink-secondary);
-}
-.hw-submit-btn {
-  padding: 9px 18px; border-radius: 14px;
-  background: linear-gradient(180deg, #32b67a 0%, #249461 100%);
-  color: #ffffff; font-size: 0.9rem; font-weight: 900;
-  box-shadow: 0 4px 0 #186b45;
-}
-.hw-submit-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #186b45; }
 
 /* 通用选项雪球 */
 .quiz-choices { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }

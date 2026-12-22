@@ -98,20 +98,6 @@
       } catch (err) {}
     },
 
-    speakEn(text, force = false) {
-      if (!text) return;
-      if (!force && !this.enabled) return;
-      if (!("speechSynthesis" in window)) return;
-      try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = "en-US";
-        utter.rate = 0.85;
-        utter.pitch = 1.05;
-        window.speechSynthesis.speak(utter);
-      } catch (err) {}
-    },
-
     stop() {
       if ("speechSynthesis" in window) {
         try { window.speechSynthesis.cancel(); } catch (err) {}
@@ -173,9 +159,7 @@
           selectedDay: 1
         },
         stats: {
-          bossWins: 0,
-          englishDone: 0,
-          writtenChars: 0
+          bossWins: 0
         },
         wrongIds: [],
         pet: {
@@ -219,9 +203,7 @@
               selectedDay: Number(p.adventure?.selectedDay || 1)
             },
             stats: {
-              bossWins: Number(p.stats?.bossWins || 0),
-              englishDone: Number(p.stats?.englishDone || 0),
-              writtenChars: Number(p.stats?.writtenChars || 0)
+              bossWins: Number(p.stats?.bossWins || 0)
             },
             wrongIds: Array.isArray(p.wrongIds) ? p.wrongIds : [],
             pet: { ...fallback.pet, ...(p.pet || {}) },
@@ -353,7 +335,7 @@
   }
 
   function findQuestionById(id) {
-    for (const mode of ["math_fight", "drag_puzzle", "ice_match", "poem_chain", "en_audio"]) {
+    for (const mode of ["math_fight", "drag_puzzle", "ice_match", "poem_chain"]) {
       const found = (DATA.QUESTION_BANK[mode] || []).find((q) => q.id === id);
       if (found) return { mode, q: found };
     }
@@ -749,8 +731,6 @@
         heroCtaReward: document.getElementById("hero-cta-reward"),
         dailyScheduleList: document.getElementById("daily-schedule-list"),
         btnWrongBoss: document.getElementById("btn-wrong-boss"),
-        termTabs: Array.from(document.querySelectorAll(".term-tab")),
-        mgCards: Array.from(document.querySelectorAll(".mg-card")),
         mapClearedCount: document.getElementById("map-cleared-count"),
         adventureMapList: document.getElementById("adventure-map-list"),
 
@@ -970,25 +950,10 @@
           taunt: this.state.wrongIds.length > 0
             ? `哼哼！我抓走了你的 ${this.state.wrongIds.length} 道错题，答对就把它们抢回去！`
             : "太棒啦，现在没有错题！来一场综合复习雪怪挑战吧！",
-          term: this.state.settings.termFilter,
+          term: "all",
           reward: 10,
           day: null,
           taskId: null
-        });
-      });
-
-      this.dom.termTabs.forEach((tab) => {
-        tab.addEventListener("click", () => {
-          SoundFX.tap();
-          this.state.settings.termFilter = tab.dataset.term;
-          StorageManager.save(this.state);
-          this.renderAdventure();
-        });
-      });
-      this.dom.mgCards.forEach((card) => {
-        card.addEventListener("click", () => {
-          SoundFX.tap();
-          this.startFreeMiniGame(card.dataset.mode);
         });
       });
 
@@ -1036,10 +1001,7 @@
       this.dom.btnQuizClose.addEventListener("click", () => this.closeQuiz());
       this.dom.btnQuizSpeak.addEventListener("click", () => {
         const cur = this.session.items[this.session.index];
-        if (!cur) return;
-        if (cur.mode === "en_audio" && cur.q.speakEn) VoiceSpeaker.speakEn(cur.q.speakEn, true);
-        else if (cur.mode === "handwriting") VoiceSpeaker.speak(`${cur.q.ch}，${cur.q.structure}，共${cur.q.strokes}画，笔顺是：${cur.q.order}`, true);
-        else if (cur.q.speak) VoiceSpeaker.speak(cur.q.speak, true);
+        if (cur && cur.q.speak) VoiceSpeaker.speak(cur.q.speak, true);
       });
       this.dom.btnQuizHint.addEventListener("click", () => {
         SoundFX.tap();
@@ -1170,7 +1132,9 @@
 
     getDoneTasksForDay(day) {
       const arr = this.state.adventure.dailyProgress[String(day)];
-      return Array.isArray(arr) ? arr : [];
+      if (!Array.isArray(arr)) return [];
+      const validIds = new Set(this.getDayPlan(day).tasks.map((t) => t.id));
+      return arr.filter((id) => validIds.has(id));
     },
 
     renderAdventure() {
@@ -1196,13 +1160,13 @@
       if (nextTask) {
         const idxNum = plan.tasks.findIndex((t) => t.id === nextTask.id) + 1;
         this.dom.btnNextTaskLabel.textContent = `🚀 开始第 ${idxNum} 项：${nextTask.title}`;
-        this.dom.heroCtaReward.textContent = `全部 6 项完成获满星大礼包：+${plan.reward} ❄️ + 1 张扭蛋券`;
+        this.dom.heroCtaReward.textContent = `全部 ${totalTasks} 项完成获满星大礼包：+${plan.reward} ❄️ + 1 张扭蛋券`;
       } else {
         this.dom.btnNextTaskLabel.textContent = `🌟 第 ${plan.day} 天已满星！去航天基地造火箭`;
         this.dom.heroCtaReward.textContent = day < 21 ? "点击右上角 ▶ 可开启下一天，或重玩任意任务" : "恭喜完成全部 21 天寒假计划！";
       }
 
-      // 按 3 个 15 分钟小节分组渲染 6 项全科任务
+      // 按 3 个 15 分钟小节分组渲染 5 项任务
       const sections = [1, 2, 3];
       this.dom.dailyScheduleList.innerHTML = sections.map((secNum) => {
         const secTasks = plan.tasks.filter((t) => t.section === secNum);
@@ -1243,13 +1207,6 @@
         });
       });
 
-      const filter = this.state.settings.termFilter;
-      this.dom.termTabs.forEach((tab) => {
-        const active = tab.dataset.term === filter;
-        tab.classList.toggle("active", active);
-        tab.setAttribute("aria-selected", String(active));
-      });
-
       const clearedSet = new Set(this.state.adventure.clearedDays);
       this.dom.mapClearedCount.textContent = String(clearedSet.size);
       this.dom.adventureMapList.innerHTML = DATA.ADVENTURE_LEVELS.map((lv) => {
@@ -1263,7 +1220,7 @@
             <div class="map-node-body">
               <div class="map-node-top"><span class="map-day-tag">第 ${lv.day} 天 · ${lv.zone} · ${lv.phase}</span></div>
               <span class="map-node-title">${lv.title}</span>
-              <span class="map-node-meta">3节45分全科 · 已完成 ${lvDone}/6 项 · 满星 +${lv.reward}❄️</span>
+              <span class="map-node-meta">3节45分 · 已完成 ${lvDone}/${lv.tasks.length} 项 · 满星 +${lv.reward}❄️</span>
             </div>
             <span class="map-node-status">${isCleared ? "满星 ✓" : isSelected ? "查看中" : isLocked ? "🔒" : "去规划"}</span>
           </button>
@@ -1288,23 +1245,6 @@
         this.switchTab("visual");
         return;
       }
-      if (task.kind === "cn_combo") {
-        const matchQ = DATA.QUESTION_BANK.ice_match.find((q) => q.id === task.matchId) || DATA.QUESTION_BANK.ice_match[0];
-        const poemQ = DATA.QUESTION_BANK.poem_chain.find((q) => q.id === task.poemId) || DATA.QUESTION_BANK.poem_chain[0];
-        this.launchQuizSession({
-          type: "daily_task",
-          day: plan.day,
-          taskId: task.id,
-          mode: "cn_combo",
-          title: task.title,
-          items: [
-            { mode: "ice_match", q: matchQ },
-            { mode: "poem_chain", q: poemQ }
-          ],
-          rewardBonus: 5
-        });
-        return;
-      }
       if (task.kind === "boss") {
         this.startBossBattle({
           title: `第 ${plan.day} 天 · ${task.bossName}`,
@@ -1318,7 +1258,7 @@
         });
         return;
       }
-      const items = this.pickQuestionsForMode(task.mode, task.term, task.count || 3, task.preferredIds || task.preferredId, task.topic);
+      const items = this.pickQuestionsForMode(task.mode, task.term, task.count || 3, task.preferredId);
       this.launchQuizSession({
         type: "daily_task",
         day: plan.day,
@@ -1952,28 +1892,6 @@
       return picked.map((q) => ({ mode, q }));
     },
 
-    startFreeMiniGame(mode) {
-      const count = mode === "ice_match" || mode === "handwriting" ? 2 : 3;
-      const titleMap = {
-        math_fight: "算术打雪仗",
-        drag_puzzle: "手指拖拽拼图",
-        ice_match: "冰雪连连看",
-        poem_chain: "古诗糖葫芦",
-        en_audio: "听音学英语",
-        handwriting: "田字格手指练字"
-      };
-      const items = this.pickQuestionsForMode(mode, this.state.settings.termFilter, count);
-      this.launchQuizSession({
-        type: "free",
-        day: null,
-        taskId: null,
-        mode,
-        title: titleMap[mode] || "快乐闯关",
-        items,
-        rewardBonus: 0
-      });
-    },
-
     startBossBattle(opts) {
       const chosen = [];
       const usedIds = new Set();
@@ -1984,7 +1902,7 @@
           usedIds.add(wid);
         }
       }
-      const fallbackModes = ["math_fight", "drag_puzzle", "poem_chain", "en_audio", "ice_match"];
+      const fallbackModes = ["math_fight", "drag_puzzle", "poem_chain", "ice_match"];
       let guard = 0;
       while (chosen.length < 4 && guard < 24) {
         const m = fallbackModes[guard % fallbackModes.length];
@@ -2075,7 +1993,7 @@
       this.dom.quizTermBadge.textContent = isBoss ? "BOSS 战" : isPreview ? "下册预习" : "上册复习";
       this.dom.quizTermBadge.className = isBoss ? "quiz-badge boss" : isPreview ? "quiz-badge preview" : "quiz-badge";
 
-      this.dom.quizPrompt.textContent = mode === "handwriting" ? `请用手指在田字格里认真描红「${q.ch}」字！` : q.prompt;
+      this.dom.quizPrompt.textContent = q.prompt;
       this.dom.quizFeedback.className = "quiz-feedback";
       this.dom.quizFeedback.textContent = "";
       this.dom.btnQuizNext.classList.add("hidden");
@@ -2084,12 +2002,8 @@
       else if (mode === "drag_puzzle") this.renderDragPuzzle(q);
       else if (mode === "ice_match") this.renderIceMatch(q);
       else if (mode === "poem_chain") this.renderPoemChain(q);
-      else if (mode === "en_audio") this.renderEnglishAudio(q);
-      else if (mode === "handwriting") this.renderHandwriting(q);
 
-      if (mode === "en_audio" && q.speakEn) VoiceSpeaker.speakEn(q.speakEn);
-      else if (mode === "handwriting") VoiceSpeaker.speak(`一起写汉字${q.ch}，${q.structure}，笔顺是：${q.order}`);
-      else if (q.speak) VoiceSpeaker.speak(q.speak);
+      if (q.speak) VoiceSpeaker.speak(q.speak);
     },
 
     renderMathFight(q) {
@@ -2346,191 +2260,6 @@
       });
     },
 
-    /* ---------- 微游戏 5：🇬🇧 听音学英语（纯正英文发音 + 自然拼读） ---------- */
-    renderEnglishAudio(q) {
-      this.dom.quizStage.innerHTML = `
-        <div class="en-card">
-          <div class="en-word-big">${q.word}</div>
-          <span class="en-phonics-pill">拼读：${q.phonics}</span>
-          <button type="button" class="en-play-btn" id="btn-en-replay">🔊 点击再听一遍英文</button>
-        </div>
-      `;
-      document.getElementById("btn-en-replay").addEventListener("click", () => {
-        VoiceSpeaker.speakEn(q.speakEn, true);
-      });
-
-      this.dom.quizChoices.className = "quiz-choices";
-      this.dom.quizChoices.innerHTML = "";
-
-      shuffle(q.choices).forEach((choice) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "choice-snowball";
-        btn.innerHTML = `<span style="font-size:1.75rem;">${choice.val}</span><span class="choice-sub">${choice.label}</span>`;
-        btn.addEventListener("click", () => {
-          if (this.session.solvedCurrent) return;
-          if (choice.val === q.answer) {
-            btn.classList.add("is-correct");
-            VoiceSpeaker.speakEn(q.speakEn, true);
-            this.handleQuestionCorrect(q, `Great! ${q.word} 就是「${q.zh}」！`);
-          } else {
-            this.session.combo = 0;
-            this.dom.comboPill.classList.add("hidden");
-            SoundFX.wrong();
-            StorageManager.recordAnswer(this.state, q.id, false);
-            btn.classList.remove("is-wrong");
-            void btn.offsetWidth;
-            btn.classList.add("is-wrong");
-            this.dom.quizFeedback.className = "quiz-feedback retry";
-            this.dom.quizFeedback.textContent = "再听一遍英文发音试试看～";
-            VoiceSpeaker.speakEn(q.speakEn, true);
-          }
-        });
-        this.dom.quizChoices.appendChild(btn);
-      });
-    },
-
-    /* ---------- 微游戏 6：✍️ 田字格/米字格手指描红练字（真 Canvas 触屏写字） ---------- */
-    renderHandwriting(q) {
-      this.dom.quizStage.innerHTML = `
-        <div class="hw-wrapper">
-          <div class="hw-meta-bar">
-            <span class="hw-pinyin-badge">${q.py}</span>
-            <span class="hw-info-tag">${q.structure}</span>
-            <span class="hw-info-tag">共 ${q.strokes} 画</span>
-          </div>
-          <div class="hw-order-tip">✍️ 笔顺：${q.order}</div>
-          <div class="hw-canvas-box">
-            <canvas id="hw-canvas" class="hw-canvas" width="452" height="452"></canvas>
-          </div>
-        </div>
-      `;
-
-      this.dom.quizChoices.className = "quiz-choices single-col";
-      this.dom.quizChoices.innerHTML = `
-        <div class="hw-toolbar">
-          <button type="button" class="ink-dot active" data-ink="#1d2d44" style="background:#1d2d44" aria-label="墨黑"></button>
-          <button type="button" class="ink-dot" data-ink="#1e6bd6" style="background:#1e6bd6" aria-label="蓝墨"></button>
-          <button type="button" class="ink-dot" data-ink="#d63345" style="background:#d63345" aria-label="朱红"></button>
-          <button type="button" class="hw-clear-btn" id="btn-hw-clear">🧹 重写</button>
-          <button type="button" class="hw-submit-btn" id="btn-hw-submit">✨ 写好交卷！</button>
-        </div>
-      `;
-
-      const canvas = document.getElementById("hw-canvas");
-      const ctx = canvas.getContext("2d");
-      let inkColor = "#1d2d44";
-      let drawing = false;
-      let lastPt = null;
-      let totalDist = 0;
-
-      const drawGuide = () => {
-        const w = canvas.width;
-        const h = canvas.height;
-        ctx.clearRect(0, 0, w, h);
-
-        // 纸张底色
-        ctx.fillStyle = "#fffdf7";
-        ctx.fillRect(0, 0, w, h);
-
-        // 红线米字格
-        ctx.save();
-        ctx.strokeStyle = "rgba(217, 83, 79, 0.36)";
-        ctx.lineWidth = 2;
-        ctx.setLineDash([8, 6]);
-        ctx.beginPath();
-        ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h);
-        ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2);
-        ctx.moveTo(0, 0); ctx.lineTo(w, h);
-        ctx.moveTo(w, 0); ctx.lineTo(0, h);
-        ctx.stroke();
-        ctx.restore();
-
-        // 淡色描红字帖轮廓
-        ctx.save();
-        ctx.fillStyle = "rgba(217, 83, 79, 0.19)";
-        ctx.font = 'bold 310px "KaiTi", "STKaiti", "Songti SC", "PingFang SC", serif';
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(q.ch, w / 2, h / 2 + 12);
-        ctx.restore();
-      };
-
-      drawGuide();
-
-      const getPos = (e) => {
-        const rect = canvas.getBoundingClientRect();
-        return {
-          x: ((e.clientX - rect.left) / rect.width) * canvas.width,
-          y: ((e.clientY - rect.top) / rect.height) * canvas.height
-        };
-      };
-
-      canvas.addEventListener("pointerdown", (e) => {
-        if (this.session.solvedCurrent) return;
-        e.preventDefault();
-        canvas.setPointerCapture(e.pointerId);
-        drawing = true;
-        lastPt = getPos(e);
-        ctx.fillStyle = inkColor;
-        ctx.beginPath();
-        ctx.arc(lastPt.x, lastPt.y, 11, 0, Math.PI * 2);
-        ctx.fill();
-      });
-
-      canvas.addEventListener("pointermove", (e) => {
-        if (!drawing || this.session.solvedCurrent) return;
-        e.preventDefault();
-        const pt = getPos(e);
-        const dist = Math.hypot(pt.x - lastPt.x, pt.y - lastPt.y);
-        totalDist += dist;
-        ctx.save();
-        ctx.strokeStyle = inkColor;
-        ctx.lineWidth = 22;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        ctx.beginPath();
-        ctx.moveTo(lastPt.x, lastPt.y);
-        ctx.lineTo(pt.x, pt.y);
-        ctx.stroke();
-        ctx.restore();
-        lastPt = pt;
-      });
-
-      const stopDraw = () => { drawing = false; lastPt = null; };
-      canvas.addEventListener("pointerup", stopDraw);
-      canvas.addEventListener("pointercancel", stopDraw);
-
-      document.querySelectorAll(".ink-dot").forEach((dot) => {
-        dot.addEventListener("click", () => {
-          SoundFX.tap();
-          inkColor = dot.dataset.ink;
-          document.querySelectorAll(".ink-dot").forEach((d) => d.classList.toggle("active", d === dot));
-        });
-      });
-
-      document.getElementById("btn-hw-clear").addEventListener("click", () => {
-        SoundFX.tap();
-        totalDist = 0;
-        drawGuide();
-        this.dom.quizFeedback.textContent = "";
-      });
-
-      document.getElementById("btn-hw-submit").addEventListener("click", () => {
-        if (this.session.solvedCurrent) return;
-        if (totalDist < 65) {
-          SoundFX.wrong();
-          this.dom.quizFeedback.className = "quiz-feedback retry";
-          this.dom.quizFeedback.textContent = `先用手指把田字格里的「${q.ch}」字认真描一遍再交卷哦～`;
-          return;
-        }
-        this.state.stats.writtenChars = (this.state.stats.writtenChars || 0) + 1;
-        StorageManager.save(this.state);
-        VoiceSpeaker.speak(`太棒了！${q.ch}字写得真工整！`);
-        this.handleQuestionCorrect(q, `✍️「${q.ch}」字描红真工整！`);
-      });
-    },
-
     handleQuestionCorrect(q, customPrefix = "") {
       this.session.solvedCurrent = true;
       this.session.combo += 1;
@@ -2576,9 +2305,6 @@
       }
 
       let dayRes = { justClearedDay: false, plan: null };
-      if (this.session.mode === "en_audio") {
-        this.state.stats.englishDone = (this.state.stats.englishDone || 0) + 1;
-      }
       if (this.session.type === "boss") {
         this.state.stats.bossWins += 1;
         this.state.gachaTickets += 1;
