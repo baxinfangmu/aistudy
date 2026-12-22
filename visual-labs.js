@@ -930,9 +930,9 @@ window.VisualMathLabs = (function () {
        ======================================================================== */
     getPatternSpec(idx) {
       const specs = [
-        { name: "AB 红蓝节奏", seq: ["🔴", "🔵", "🔴", "🔵", "🔴"], answer: "🔵", choices: ["🔵", "🔴", "🟡"], ruleText: "规律：🔴🔵 两个一循环，红后面一定是 🔵！" },
-        { name: "AAB 星月节奏", seq: ["⭐", "⭐", "🌙", "⭐", "⭐"], answer: "🌙", choices: ["🌙", "⭐", "☀️"], ruleText: "规律：⭐⭐🌙 三个一循环，两颗星后面是 🌙！" },
-        { name: "数字 +2 火车", seq: ["1", "3", "5", "7"], answer: "9", choices: ["8", "9", "10"], ruleText: "规律：每次多 2（1、3、5、7），7 + 2 = 9！" }
+        { name: "AB 红蓝节奏", seq: ["🔴", "🔵", "🔴", "🔵", "🔴"], answer: "🔵", choices: ["🔵", "🔴", "🟡"], ruleText: "规律：🔴🔵 两个一循环，红后面一定是 🔵！", speakRule: "规律是红、蓝两个一循环，红色后面一定是蓝色！" },
+        { name: "AAB 星月节奏", seq: ["⭐", "⭐", "🌙", "⭐", "⭐"], answer: "🌙", choices: ["🌙", "⭐", "☀️"], ruleText: "规律：⭐⭐🌙 三个一循环，两颗星后面是 🌙！", speakRule: "规律是星星、星星、月亮三个一循环，两颗星后面是月亮！" },
+        { name: "数字 +2 火车", seq: ["1", "3", "5", "7"], answer: "9", choices: ["8", "9", "10"], ruleText: "规律：每次多 2（1、3、5、7），7 + 2 = 9！", speakRule: "规律是每次多二，一、三、五、七，七加二等于九！" }
       ];
       return specs[idx] || specs[0];
     },
@@ -1194,7 +1194,7 @@ window.VisualMathLabs = (function () {
         s.phase = "departing";
         spawnSparkles(this.particles, slot.x + slot.w / 2, slot.y + slot.h / 2, ["#ffd43b", "#51cf66", "#339af0", "#ff6b6b"], 28);
         this.sfx("lightUp");
-        this.speak(`嘟嘟！答对啦！${spec.ruleText}`);
+        this.speak(`嘟嘟！答对啦！${spec.speakRule || spec.ruleText}`);
         this.updateCaption();
       } else {
         this.sfx("wrong");

@@ -79,8 +79,28 @@
 
   const VoiceSpeaker = {
     enabled: true,
-    rate: 0.96,
+    rate: 0.94,
+    voiceURI: "auto",
     warmed: false,
+    onVoicesChangeCb: null,
+    _boundVoicesChange: false,
+
+    init(onVoicesChange) {
+      this.onVoicesChangeCb = typeof onVoicesChange === "function" ? onVoicesChange : null;
+      if (!("speechSynthesis" in window) || this._boundVoicesChange) return;
+      this._boundVoicesChange = true;
+      const notify = () => {
+        if (typeof this.onVoicesChangeCb === "function") this.onVoicesChangeCb();
+      };
+      try {
+        if (typeof window.speechSynthesis.addEventListener === "function") {
+          window.speechSynthesis.addEventListener("voiceschanged", notify);
+        } else {
+          window.speechSynthesis.onvoiceschanged = notify;
+        }
+      } catch (err) {}
+    },
+
     warmUp() {
       if (this.warmed) return;
       this.warmed = true;
@@ -95,19 +115,147 @@
         } catch (err) {}
       }
     },
-    speak(text, force = false) {
-      if (!text) return;
+
+    isChineseVoice(v) {
+      if (!v) return false;
+      const lang = String(v.lang || "");
+      const name = String(v.name || "");
+      return /^zh/i.test(lang) || /中文|普通话|国语|粤语|tingting|meijia|yushu|sinji|xiaoxiao|xiaoyi|yunxi|yunyang/i.test(name);
+    },
+
+    scoreVoice(v) {
+      if (!v) return -999;
+      const lang = String(v.lang || "").toLowerCase();
+      const meta = `${v.name || ""} ${v.voiceURI || ""}`;
+      let score = 0;
+      if (lang.includes("zh-cn") || lang.includes("zh_cn") || lang === "zh-hans-cn") score += 40;
+      else if (lang.includes("zh-tw") || lang.includes("zh_tw") || lang.includes("zh-hant")) score += 20;
+      else if (lang.includes("zh-hk") || lang.includes("yue") || /粤/i.test(meta)) score -= 35;
+
+      if (/premium|优化|高级/i.test(meta)) score += 65;
+      if (/natural|neural|online/i.test(meta)) score += 60;
+      if (/enhanced|增强/i.test(meta)) score += 55;
+      if (/siri/i.test(meta)) score += 52;
+      if (/google/i.test(meta)) score += 38;
+      if (/xiaoxiao|晓晓|xiaoyi|晓伊/i.test(meta)) score += 28;
+      if (/tingting|ting-ting|婷婷/i.test(meta)) score += 16;
+      if (/yushu|yu-shu|语舒|meijia|美佳|lili|莉莉/i.test(meta)) score += 14;
+      if (/yunxi|云希|yunyang|云扬|limu|li-mu/i.test(meta)) score += 10;
+
+      if (/compact/i.test(meta)) score -= 12;
+      if (/espeak|eloquence|novelty|supercompact/i.test(meta)) score -= 50;
+      return score;
+    },
+
+    isEnhancedVoice(v) {
+      if (!v) return false;
+      const meta = `${v.name || ""} ${v.voiceURI || ""}`;
+      return /premium|enhanced|natural|neural|online|siri|优化|增强|高级|xiaoxiao|xiaoyi|google/i.test(meta);
+    },
+
+    listZhVoices() {
+      if (!("speechSynthesis" in window)) return [];
+      let all = [];
+      try { all = window.speechSynthesis.getVoices() || []; } catch (err) { return []; }
+      const seen = new Set();
+      return all
+        .filter((v) => this.isChineseVoice(v))
+        .filter((v) => {
+          const key = v.voiceURI || v.name;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        })
+        .sort((a, b) => this.scoreVoice(b) - this.scoreVoice(a));
+    },
+
+    resolveVoice() {
+      const list = this.listZhVoices();
+      if (!list.length) return null;
+      if (this.voiceURI && this.voiceURI !== "auto") {
+        const picked = list.find((v) => v.voiceURI === this.voiceURI || v.name === this.voiceURI);
+        if (picked) return picked;
+      }
+      return list[0];
+    },
+
+    formatVoiceLabel(v) {
+      if (!v) return "系统默认普通话";
+      const lang = String(v.lang || "").toLowerCase();
+      const tags = [];
+      if (this.isEnhancedVoice(v)) tags.push("✨增强/自然");
+      if (lang.includes("zh-tw") || lang.includes("zh_tw")) tags.push("台湾国语");
+      else if (lang.includes("zh-hk") || lang.includes("yue")) tags.push("粤语");
+      const suffix = tags.length ? `（${tags.join("·")}）` : "";
+      return `${v.name}${suffix}`;
+    },
+
+    sanitizeForSpeech(raw) {
+      let s = String(raw || "");
+      // 转换电子表时间，如 08:00 -> 8点整，08:30 -> 8点半
+      s = s.replace(/\b0?(\d{1,2}):00\b/g, "$1点整");
+      s = s.replace(/\b0?(\d{1,2}):30\b/g, "$1点半");
+      s = s.replace(/\b0?(\d{1,2}):(\d{2})\b/g, "$1点$2分");
+      // 去除方括号标签并把数学/排版符号转成自然口语
+      s = s.replace(/【[^】]+】/g, "");
+      s = s.replace(/[➔→]/g, "变成");
+      s = s.replace(/−/g, "减");
+      s = s.replace(/(?<=[\d\s])\+(?=[\d\s])/g, "加");
+      s = s.replace(/(?<=[\d\s])=(?=[\d\s])/g, "等于");
+      s = s.replace(/·/g, "，");
+      // 去掉表情与装饰符号，避免系统读出“圆点/表情”
+      s = s.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F▶◀✓✕]+/gu, "");
+      s = s.replace(/\s+/g, " ").replace(/([，。！？；])\1+/g, "$1").trim();
+      return s;
+    },
+
+    splitForProsody(text, style) {
+      if (!text) return [];
+      if (style === "poem") {
+        const parts = text.split(/(?<=[，。！？；])/).map((p) => p.trim()).filter(Boolean);
+        return parts.length ? parts : [text];
+      }
+      if (text.length > 18) {
+        const parts = text.split(/(?<=[。！？；])/).map((p) => p.trim()).filter(Boolean);
+        if (parts.length > 1) return parts.slice(0, 3);
+      }
+      return [text];
+    },
+
+    speak(text, force = false, opts = {}) {
+      const clean = this.sanitizeForSpeech(text);
+      if (!clean) return;
       if (!force && !this.enabled) return;
       if (!("speechSynthesis" in window)) return;
       try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = "zh-CN";
-        utter.rate = Number(this.rate) || 0.96;
-        utter.pitch = 1.08;
-        window.speechSynthesis.speak(utter);
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          window.speechSynthesis.cancel();
+        }
+        const voice = this.resolveVoice();
+        const baseRate = Number(this.rate) || 0.94;
+        const finalRate = opts.style === "poem" ? Math.max(0.72, Math.min(baseRate, 0.86)) : baseRate;
+        const chunks = this.splitForProsody(clean, opts.style);
+        // 同步队列多段语音，保留 iOS Safari 用户手势激活状态并产生自然停顿
+        chunks.forEach((chunk) => {
+          const utter = new SpeechSynthesisUtterance(chunk);
+          if (voice) {
+            utter.voice = voice;
+            utter.lang = voice.lang || "zh-CN";
+          } else {
+            utter.lang = "zh-CN";
+          }
+          utter.rate = finalRate;
+          utter.pitch = 1.0;
+          utter.volume = 1.0;
+          window.speechSynthesis.speak(utter);
+        });
       } catch (err) {}
     },
+
+    testVoice() {
+      this.speak("你好呀！小火龙准备出发啦。白毛浮绿水，红掌拨清波。", true, { style: "poem" });
+    },
+
     stop() {
       if ("speechSynthesis" in window) {
         try { window.speechSynthesis.cancel(); } catch (err) {}
@@ -295,7 +443,8 @@
         settings: {
           soundEnabled: true,
           voiceEnabled: true,
-          voiceRate: 0.96,
+          voiceRate: 0.94,
+          voiceURI: "auto",
           unlockAllDays: false
         }
       };
@@ -331,7 +480,8 @@
         settings: {
           ...def.settings,
           ...(p.settings || {}),
-          voiceRate: Number(p.settings?.voiceRate || 0.96),
+          voiceRate: Number(p.settings?.voiceRate || 0.94),
+          voiceURI: String(p.settings?.voiceURI || "auto"),
           unlockAllDays: !!p.settings?.unlockAllDays
         }
       };
@@ -634,9 +784,11 @@
       this.state = StorageManager.load();
       SoundFX.enabled = this.state.settings.soundEnabled;
       VoiceSpeaker.enabled = this.state.settings.voiceEnabled;
-      VoiceSpeaker.rate = Number(this.state.settings.voiceRate || 0.96);
+      VoiceSpeaker.rate = Number(this.state.settings.voiceRate || 0.94);
+      VoiceSpeaker.voiceURI = this.state.settings.voiceURI || "auto";
       this.cacheDom();
       this.bindEvents();
+      VoiceSpeaker.init(() => this.refreshVoiceSelector());
 
       // iOS 首次触摸预热音频上下文与语音合成引擎，避免首句静音
       document.addEventListener("pointerdown", () => VoiceSpeaker.warmUp(), { once: true, passive: true });
@@ -795,6 +947,10 @@
         pWrongNum: document.getElementById("p-wrong-num"),
         pWrongTotal: document.getElementById("p-wrong-total"),
         btnToggleUnlockAll: document.getElementById("btn-toggle-unlock-all"),
+        voiceActiveBadge: document.getElementById("voice-active-badge"),
+        voiceSelect: document.getElementById("voice-select"),
+        btnVoiceTest: document.getElementById("btn-voice-test"),
+        iosVoiceGuide: document.getElementById("ios-voice-guide"),
         weaknessSummary: document.getElementById("weakness-summary"),
         weaknessList: document.getElementById("weakness-list"),
         wfTabs: Array.from(document.querySelectorAll(".wf-tab")),
@@ -824,8 +980,8 @@
 
       this.dom.btnSpeedToggle.addEventListener("click", () => {
         SoundFX.tap();
-        const isSlow = Number(this.state.settings.voiceRate || 0.96) < 0.85;
-        const nextRate = isSlow ? 0.96 : 0.78;
+        const isSlow = Number(this.state.settings.voiceRate || 0.94) < 0.85;
+        const nextRate = isSlow ? 0.94 : 0.78;
         this.state.settings.voiceRate = nextRate;
         VoiceSpeaker.rate = nextRate;
         StorageManager.save(this.state);
@@ -845,6 +1001,21 @@
       this.dom.btnParentModal.addEventListener("click", () => { SoundFX.tap(); this.openParentModal(); });
       this.dom.btnParentClose.addEventListener("click", () => this.dom.parentModal.classList.add("hidden"));
       this.dom.parentModal.addEventListener("click", (e) => { if (e.target === this.dom.parentModal) this.dom.parentModal.classList.add("hidden"); });
+
+      this.dom.voiceSelect.addEventListener("change", () => {
+        SoundFX.tap();
+        const val = this.dom.voiceSelect.value || "auto";
+        this.state.settings.voiceURI = val;
+        VoiceSpeaker.voiceURI = val;
+        StorageManager.save(this.state);
+        this.refreshVoiceSelector();
+        VoiceSpeaker.speak("你好呀，以后就由我来陪你一起学习啦！", true);
+      });
+
+      this.dom.btnVoiceTest.addEventListener("click", () => {
+        SoundFX.tap();
+        VoiceSpeaker.testVoice();
+      });
 
       this.dom.btnToggleUnlockAll.addEventListener("click", () => {
         SoundFX.tap();
@@ -924,7 +1095,8 @@
           this.state = StorageManager.importCode(raw);
           SoundFX.enabled = this.state.settings.soundEnabled;
           VoiceSpeaker.enabled = this.state.settings.voiceEnabled;
-          VoiceSpeaker.rate = Number(this.state.settings.voiceRate || 0.96);
+          VoiceSpeaker.rate = Number(this.state.settings.voiceRate || 0.94);
+          VoiceSpeaker.voiceURI = this.state.settings.voiceURI || "auto";
           this.renderAll();
           this.openParentModal();
           this.dom.backupStatus.className = "backup-status";
@@ -1005,7 +1177,9 @@
       this.dom.btnQuizClose.addEventListener("click", () => this.closeQuiz());
       this.dom.btnQuizSpeak.addEventListener("click", () => {
         const cur = this.session.items[this.session.index];
-        if (cur && cur.q.speak) VoiceSpeaker.speak(cur.q.speak, true);
+        if (cur && cur.q.speak) {
+          VoiceSpeaker.speak(cur.q.speak, true, cur.mode === "poem_chain" ? { style: "poem" } : {});
+        }
       });
       this.dom.btnQuizHint.addEventListener("click", () => {
         SoundFX.tap();
@@ -1067,7 +1241,7 @@
 
       this.dom.btnSoundToggle.classList.toggle("is-off", !SoundFX.enabled);
       this.dom.btnVoiceToggle.classList.toggle("is-off", !VoiceSpeaker.enabled);
-      const isSlow = Number(this.state.settings.voiceRate || 0.96) < 0.85;
+      const isSlow = Number(this.state.settings.voiceRate || 0.94) < 0.85;
       this.dom.btnSpeedToggle.textContent = isSlow ? "慢" : "1x";
       this.dom.btnSpeedToggle.classList.toggle("is-slow", isSlow);
     },
@@ -1738,7 +1912,7 @@
       else if (mode === "ice_match") this.renderIceMatch(q);
       else if (mode === "poem_chain") this.renderPoemChain(q);
 
-      if (q.speak) VoiceSpeaker.speak(q.speak);
+      if (q.speak) VoiceSpeaker.speak(q.speak, false, mode === "poem_chain" ? { style: "poem" } : {});
     },
 
     buildClockSvg(hour, minute) {
@@ -1979,7 +2153,7 @@
             if (slot) { slot.textContent = ch; slot.classList.add("filled"); }
             stepIdx += 1;
             if (stepIdx >= targetChars.length) {
-              VoiceSpeaker.speak(q.fullSpeak, true);
+              VoiceSpeaker.speak(q.fullSpeak, true, { style: "poem" });
               this.handleQuestionCorrect(q, `🍡 串出诗句「${q.targetLine}」！`);
               this.appendPoemRecorderBar();
             }
@@ -2250,9 +2424,46 @@
       }
       this.dom.checkinCalendar.innerHTML = days.join("");
 
+      this.refreshVoiceSelector();
       this.renderWeaknessReport();
       this.renderWrongHistory(this.wrongFilter || "pending");
       this.dom.parentModal.classList.remove("hidden");
+    },
+
+    refreshVoiceSelector() {
+      const sel = this.dom.voiceSelect;
+      const badge = this.dom.voiceActiveBadge;
+      if (!sel || !badge) return;
+
+      const voices = VoiceSpeaker.listZhVoices();
+      const savedURI = this.state.settings?.voiceURI || "auto";
+
+      sel.innerHTML = "";
+      const autoOpt = document.createElement("option");
+      autoOpt.value = "auto";
+      autoOpt.textContent = "🌟 智能优选（自动挑最自然音色）";
+      sel.appendChild(autoOpt);
+
+      voices.forEach((v) => {
+        const opt = document.createElement("option");
+        opt.value = v.voiceURI || v.name;
+        opt.textContent = VoiceSpeaker.formatVoiceLabel(v);
+        sel.appendChild(opt);
+      });
+
+      const hasSaved = savedURI !== "auto" && voices.some((v) => (v.voiceURI || v.name) === savedURI);
+      sel.value = hasSaved ? savedURI : "auto";
+
+      const activeVoice = VoiceSpeaker.resolveVoice();
+      if (!voices.length) {
+        badge.textContent = "当前：系统默认普通话（建议展开下方开启增强音色）";
+      } else if (activeVoice && VoiceSpeaker.isEnhancedVoice(activeVoice)) {
+        badge.textContent = `当前：${VoiceSpeaker.formatVoiceLabel(activeVoice)}`;
+      } else if (activeVoice) {
+        badge.textContent = `当前：${activeVoice.name}（建议展开下方免费开启增强音色）`;
+      } else {
+        badge.textContent = "当前：智能优选最自然中文音色";
+      }
     },
 
     renderWeaknessReport() {
