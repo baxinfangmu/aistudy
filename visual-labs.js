@@ -155,6 +155,14 @@ window.VisualMathLabs = (function () {
         animType: null, // null | "carry" | "borrow"
         animT: 0,
         completed: false
+      },
+      clock: {
+        totalMinutes: 8 * 60, // 0..1439 (default 08:00)
+        animating: false,
+        startMinutes: 8 * 60,
+        targetMinutes: 8 * 60,
+        animT: 0,
+        completed: false
       }
     },
 
@@ -209,6 +217,8 @@ window.VisualMathLabs = (function () {
         this.resetNumberLine();
       } else if (labId === "lab_place_value") {
         this.resetPlaceValue();
+      } else if (labId === "lab_clock") {
+        this.resetClock();
       } else if (labId === "lab_shapes") {
         this.initShapesPreset(this.state.shapes.preset, true);
       } else if (labId === "lab_pattern") {
@@ -227,6 +237,7 @@ window.VisualMathLabs = (function () {
       if (this.activeLabId === "lab_make_ten") this.startMake10Demo();
       else if (this.activeLabId === "lab_number_line") this.startFrogDemo();
       else if (this.activeLabId === "lab_place_value") this.startPlaceDemo();
+      else if (this.activeLabId === "lab_clock") this.startClockDemo();
       else if (this.activeLabId === "lab_shapes") this.startShapesDemo();
       else if (this.activeLabId === "lab_pattern") this.startPatternDemo();
     },
@@ -1451,6 +1462,291 @@ window.VisualMathLabs = (function () {
     },
 
     /* ========================================================================
+       LAB 6: 魔法时钟拨针实验室（手指拖动分针旋转 · 时针平滑联动 · 整/半时强吸附）
+       ======================================================================== */
+    getClockGeometry() {
+      const W = this.width;
+      const cx = Math.round(W * 0.36);
+      const cy = 152;
+      const R = Math.min(82, Math.floor(W * 0.245));
+      const cardX = cx + R + 14;
+      const cardW = Math.max(96, W - cardX - 10);
+      return { cx, cy, R, cardX, cardW };
+    },
+
+    normClockMin(m) {
+      return ((Math.round(m) % 1440) + 1440) % 1440;
+    },
+
+    formatClockInfo(totalMinutes) {
+      const norm = this.normClockMin(totalMinutes);
+      const h24 = Math.floor(norm / 60);
+      const min = norm % 60;
+      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      const digital = `${String(h24).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+      const zh = min === 0 ? `${h12}时整` : min === 30 ? `${h12}时半` : `${h12}时${min}分`;
+      let sceneIcon = "☀️";
+      let sceneText = "白天学习玩耍";
+      let accent = "#339af0";
+      if (h24 === 7 && min < 30) { sceneIcon = "🌅"; sceneText = "起床刷牙"; accent = "#ff922b"; }
+      else if (h24 === 8 && min < 30) { sceneIcon = "🎒"; sceneText = "上学读书"; accent = "#339af0"; }
+      else if (h24 === 12 && min < 30) { sceneIcon = "🍱"; sceneText = "吃午饭啦"; accent = "#40c057"; }
+      else if (h24 === 15 && min >= 15 && min <= 45) { sceneIcon = "⚽"; sceneText = "课间玩耍"; accent = "#20c997"; }
+      else if (h24 === 18 && min < 30) { sceneIcon = "🍽️"; sceneText = "吃晚饭"; accent = "#f76707"; }
+      else if (h24 === 21 && min < 30) { sceneIcon = "🌙"; sceneText = "盖被睡觉"; accent = "#7950f2"; }
+      else if (h24 >= 21 || h24 < 6) { sceneIcon = "🌙"; sceneText = "甜美梦乡"; accent = "#7950f2"; }
+      else if (h24 < 9) { sceneIcon = "🌅"; sceneText = "元气早晨"; accent = "#ff922b"; }
+      else if (h24 >= 18) { sceneIcon = "🌆"; sceneText = "温暖傍晚"; accent = "#f76707"; }
+      return { norm, h24, h12, min, digital, zh, sceneIcon, sceneText, accent };
+    },
+
+    resetClock() {
+      const s = this.state.clock;
+      s.totalMinutes = 8 * 60;
+      s.animating = false;
+      s.startMinutes = 8 * 60;
+      s.targetMinutes = 8 * 60;
+      s.animT = 0;
+      s.completed = false;
+      this.updateCaption();
+    },
+
+    setClockPreset(totalMinutes, speakIt = true) {
+      const s = this.state.clock;
+      s.animating = false;
+      s.totalMinutes = this.normClockMin(totalMinutes);
+      s.completed = true;
+      const g = this.getClockGeometry();
+      spawnSparkles(this.particles, g.cx, g.cy, ["#ffd43b", "#4dabf7", "#51cf66"], 16);
+      this.sfx("correct");
+      this.updateCaption();
+      if (speakIt) {
+        const info = this.formatClockInfo(s.totalMinutes);
+        this.speak(`${info.zh}，${info.sceneText}！`);
+      }
+    },
+
+    stepClock(deltaMin) {
+      const s = this.state.clock;
+      if (s.animating) return;
+      s.startMinutes = s.totalMinutes;
+      s.targetMinutes = s.totalMinutes + deltaMin;
+      s.animating = true;
+      s.animT = 0;
+      this.sfx("tap");
+    },
+
+    startClockDemo() {
+      const s = this.state.clock;
+      if (s.animating) return;
+      s.startMinutes = s.totalMinutes;
+      s.targetMinutes = s.totalMinutes + 30;
+      s.animating = true;
+      s.animT = 0;
+      this.sfx("tap");
+    },
+
+    drawClockLab(dt) {
+      const ctx = this.ctx;
+      const W = this.width;
+      const H = this.height;
+      const s = this.state.clock;
+
+      // Smooth step / demo animation
+      if (s.animating) {
+        s.animT += dt * 1.45;
+        const p = Math.min(1, s.animT);
+        const ep = easeInOutCubic(p);
+        s.totalMinutes = s.startMinutes + (s.targetMinutes - s.startMinutes) * ep;
+        if (p >= 1) {
+          s.animating = false;
+          s.totalMinutes = this.normClockMin(s.targetMinutes);
+          s.completed = true;
+          const gDone = this.getClockGeometry();
+          spawnSparkles(this.particles, gDone.cx, gDone.cy, ["#ffd43b", "#339af0", "#ff6b6b"], 20);
+          this.sfx("lightUp");
+          const infoDone = this.formatClockInfo(s.totalMinutes);
+          this.speak(`滴答！现在是${infoDone.zh}，${infoDone.sceneText}！`);
+          this.updateCaption();
+        }
+      }
+
+      const info = this.formatClockInfo(s.totalMinutes);
+      const isEvening = info.h24 >= 19 || info.h24 < 6;
+
+      // Sky-tinted background matching day/night
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      if (isEvening) {
+        bg.addColorStop(0, "#e5ecff");
+        bg.addColorStop(1, "#f4f1ff");
+      } else {
+        bg.addColorStop(0, "#f2faff");
+        bg.addColorStop(1, "#fff8eb");
+      }
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Title banner
+      ctx.fillStyle = "#1d3557";
+      ctx.font = 'bold 14px "PingFang SC", "Noto Sans SC", sans-serif';
+      ctx.textAlign = "center";
+      ctx.fillText(
+        info.min === 0
+          ? `✨ 分针指 12，时针指 ${info.h12} → ${info.h12}时整！`
+          : info.min === 30
+            ? `✨ 分针指 6，时针过 ${info.h12} → ${info.h12}时半！`
+            : `拖动蓝色分针，看看红色时针怎么跟着走！`,
+        W / 2, 24
+      );
+
+      const g = this.getClockGeometry();
+      const { cx, cy, R } = g;
+
+      // Clock drop shadow & rim
+      ctx.save();
+      ctx.fillStyle = "rgba(25, 65, 120, 0.14)";
+      ctx.beginPath(); ctx.arc(cx, cy + 5, R + 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#4dabf7";
+      ctx.strokeStyle = "#1971c2";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(cx, cy, R + 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      // Clock face
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+
+      // Highlight 12 & 6 subtle arcs for 整时/半时
+      ctx.fillStyle = info.min === 0 ? "rgba(255, 212, 59, 0.25)" : "rgba(255,255,255,0)";
+      ctx.beginPath(); ctx.arc(cx, cy - R + 17, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = info.min === 30 ? "rgba(64, 192, 87, 0.25)" : "rgba(255,255,255,0)";
+      ctx.beginPath(); ctx.arc(cx, cy + R - 17, 13, 0, Math.PI * 2); ctx.fill();
+
+      // 60 tick marks
+      for (let i = 0; i < 60; i++) {
+        const ang = (i / 60) * Math.PI * 2 - Math.PI / 2;
+        const isHour = i % 5 === 0;
+        const rIn = isHour ? R - 10 : R - 5;
+        ctx.strokeStyle = isHour ? "#334e68" : "#bcccdc";
+        ctx.lineWidth = isHour ? 2.6 : 1.1;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * rIn, cy + Math.sin(ang) * rIn);
+        ctx.lineTo(cx + Math.cos(ang) * (R - 1), cy + Math.sin(ang) * (R - 1));
+        ctx.stroke();
+      }
+
+      // 12 numerals
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (let n = 1; n <= 12; n++) {
+        const ang = (n / 12) * Math.PI * 2 - Math.PI / 2;
+        const nr = R - 20;
+        const isKey = n === 12 || n === 6 || n === 3 || n === 9;
+        ctx.fillStyle = n === 12 || n === 6 ? "#1971c2" : "#1d3557";
+        ctx.font = `${isKey ? "900 14px" : "700 12px"} "PingFang SC", sans-serif`;
+        ctx.fillText(String(n), cx + Math.cos(ang) * nr, cy + Math.sin(ang) * nr);
+      }
+
+      // Exact coupled angles (smooth continuous float)
+      const normF = ((s.totalMinutes % 1440) + 1440) % 1440;
+      const minAngle = ((normF % 60) / 60) * Math.PI * 2 - Math.PI / 2;
+      const hourAngle = (((normF / 60) % 12) / 12) * Math.PI * 2 - Math.PI / 2;
+
+      // Red hour hand (short, thick)
+      const hLen = R * 0.48;
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "#fa5252";
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(hourAngle) * hLen, cy + Math.sin(hourAngle) * hLen);
+      ctx.stroke();
+
+      // Blue minute hand (long, draggable handle)
+      const mLen = R * 0.74;
+      const mx = cx + Math.cos(minAngle) * mLen;
+      const my = cy + Math.sin(minAngle) * mLen;
+      ctx.strokeStyle = "#228be6";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(mx, my);
+      ctx.stroke();
+
+      // Handle circle with subtle glow pulse
+      const isDragging = this.drag && this.drag.lab === "clock";
+      ctx.save();
+      ctx.shadowColor = "rgba(34, 139, 230, 0.55)";
+      ctx.shadowBlur = isDragging ? 14 : 9;
+      ctx.fillStyle = isDragging ? "#1971c2" : "#339af0";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(mx, my, isDragging ? 12 : 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Center pin
+      ctx.fillStyle = "#1d3557";
+      ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ffd43b";
+      ctx.beginPath(); ctx.arc(cx, cy, 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      // Right-side info card
+      const cardY = 66;
+      const cardH = 172;
+      ctx.save();
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = info.accent;
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = "rgba(25, 65, 120, 0.1)";
+      ctx.shadowBlur = 10;
+      drawRoundedRect(ctx, g.cardX, cardY, g.cardW, cardH, 16);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      const midX = g.cardX + g.cardW / 2;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      // Digital HH:MM
+      ctx.fillStyle = info.accent;
+      ctx.font = '900 24px "PingFang SC", ui-monospace, monospace';
+      ctx.fillText(info.digital, midX, cardY + 34);
+
+      // Chinese reading
+      ctx.fillStyle = "#1d3557";
+      ctx.font = '900 16px "PingFang SC", sans-serif';
+      ctx.fillText(info.zh, midX, cardY + 66);
+
+      // Divider
+      ctx.strokeStyle = "#e7f1fa";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(g.cardX + 12, cardY + 86);
+      ctx.lineTo(g.cardX + g.cardW - 12, cardY + 86);
+      ctx.stroke();
+
+      // Routine icon & label
+      ctx.font = '32px "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+      ctx.fillText(info.sceneIcon, midX, cardY + 118);
+      ctx.fillStyle = "#486581";
+      ctx.font = '800 13px "PingFang SC", sans-serif';
+      ctx.fillText(info.sceneText, midX, cardY + 150);
+      ctx.restore();
+
+      // Legend pills bottom
+      ctx.font = '700 11px "PingFang SC", sans-serif';
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#5b7390";
+      ctx.fillText("🔴 短针是时针（慢） · 🔵 长针是分针（可拖动旋转）", W / 2, H - 14);
+
+      updateAndDrawParticles(ctx, this.particles, dt);
+    },
+
+    /* ========================================================================
        统一触摸拖拽交互（Pointer Events — iPhone Safari 原生流畅支持）
        ======================================================================== */
     getCanvasPt(e) {
@@ -1470,6 +1766,20 @@ window.VisualMathLabs = (function () {
           if (pt.y >= 36 && pt.y <= 255) {
             if (pt.x < this.width / 2) this.changePlaceValue(10);
             else this.changePlaceValue(1);
+          }
+          return;
+        }
+
+        if (this.activeLabId === "lab_clock") {
+          const s = this.state.clock;
+          if (s.animating) return;
+          const g = this.getClockGeometry();
+          if (Math.hypot(pt.x - g.cx, pt.y - g.cy) <= g.R + 22) {
+            e.preventDefault();
+            cvs.setPointerCapture(e.pointerId);
+            const ang = Math.atan2(pt.y - g.cy, pt.x - g.cx);
+            this.drag = { lab: "clock", lastAngle: ang };
+            this.sfx("tap");
           }
           return;
         }
@@ -1565,6 +1875,16 @@ window.VisualMathLabs = (function () {
         if (this.drag.lab === "make10" || this.drag.lab === "pattern") {
           this.drag.x = pt.x;
           this.drag.y = pt.y;
+        } else if (this.drag.lab === "clock") {
+          const s = this.state.clock;
+          const g = this.getClockGeometry();
+          const ang = Math.atan2(pt.y - g.cy, pt.x - g.cx);
+          let delta = ang - this.drag.lastAngle;
+          if (delta > Math.PI) delta -= Math.PI * 2;
+          if (delta < -Math.PI) delta += Math.PI * 2;
+          this.drag.lastAngle = ang;
+          s.totalMinutes = ((s.totalMinutes + (delta / (Math.PI * 2)) * 60) % 1440 + 1440) % 1440;
+          this.updateCaption();
         } else if (this.drag.lab === "shapes") {
           if (Math.hypot(pt.x - this.drag.startX, pt.y - this.drag.startY) > 6) this.drag.moved = true;
           this.drag.piece.x = pt.x - this.drag.dx;
@@ -1578,7 +1898,27 @@ window.VisualMathLabs = (function () {
         const d = this.drag;
         this.drag = null;
 
-        if (d.lab === "make10") {
+        if (d.lab === "clock") {
+          const s = this.state.clock;
+          const g = this.getClockGeometry();
+          const norm = ((s.totalMinutes % 1440) + 1440) % 1440;
+          const h = Math.floor(norm / 60);
+          let m = norm % 60;
+          // Strong snap ±4 min around :00 / :30, otherwise snap to nearest 5 min
+          if (m <= 4) m = 0;
+          else if (m >= 56) { m = 0; s.totalMinutes = ((h + 1) % 24) * 60; }
+          else if (Math.abs(m - 30) <= 4) m = 30;
+          else m = Math.round(m / 5) * 5;
+          if (!(norm % 60 >= 56)) {
+            s.totalMinutes = ((h % 24) * 60 + (m % 60) + (m >= 60 ? 60 : 0)) % 1440;
+          }
+          s.completed = true;
+          spawnSparkles(this.particles, g.cx, g.cy, ["#ffd43b", "#4dabf7", "#51cf66"], 16);
+          this.sfx("correct");
+          const info = this.formatClockInfo(s.totalMinutes);
+          this.speak(`${info.zh}，${info.sceneText}！`);
+          this.updateCaption();
+        } else if (d.lab === "make10") {
           const s = this.state.make10;
           const g = this.getMake10Geometry();
           const tapped = Math.hypot(pt.x - d.startX, pt.y - d.startY) < 10;
@@ -1756,6 +2096,27 @@ window.VisualMathLabs = (function () {
         document.getElementById("pv-m1").addEventListener("click", () => this.changePlaceValue(-1));
         document.getElementById("pv-p1").addEventListener("click", () => this.changePlaceValue(1));
         document.getElementById("pv-p10").addEventListener("click", () => this.changePlaceValue(10));
+      } else if (this.activeLabId === "lab_clock") {
+        host.innerHTML = `
+          <div class="lab-seg-row">
+            <button type="button" class="lab-seg-btn" data-min="420">🌅 7:00</button>
+            <button type="button" class="lab-seg-btn" data-min="720">🍱 12:00</button>
+            <button type="button" class="lab-seg-btn" data-min="930">⚽ 3:30</button>
+          </div>
+          <div class="lab-stepper-row">
+            <button type="button" class="step-mini-btn wide" id="ck-m30">−30分</button>
+            <button type="button" class="step-mini-btn wide" id="ck-p30">+30分</button>
+            <button type="button" class="step-mini-btn wide" id="ck-p60">+1时</button>
+          </div>
+        `;
+        host.querySelectorAll(".lab-seg-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            this.setClockPreset(Number(btn.dataset.min), true);
+          });
+        });
+        document.getElementById("ck-m30").addEventListener("click", () => this.stepClock(-30));
+        document.getElementById("ck-p30").addEventListener("click", () => this.stepClock(30));
+        document.getElementById("ck-p60").addEventListener("click", () => this.stepClock(60));
       }
     },
 
@@ -1802,6 +2163,22 @@ window.VisualMathLabs = (function () {
           : `现在是 ${val}（${s.tens} 个十和 ${s.ones} 个一），点「▶ 演示物理动画」或点「+1」看看个位满 10 会发生什么魔法！`;
         this.formulaHost.textContent = `${val} = ${s.tens * 10} + ${s.ones}（${s.tens} 个十和 ${s.ones} 个一 · 读作：${this.numToZh(val)}）`;
         this.formulaHost.classList.toggle("revealed", s.completed);
+      } else if (this.activeLabId === "lab_clock") {
+        const s = this.state.clock;
+        const info = this.formatClockInfo(s.totalMinutes);
+        if (s.completed) {
+          this.captionHost.textContent = `现在是 ${info.digital}（${info.zh} · ${info.sceneText}）。记住口诀：分针指 12 是整时，分针指 6 是半时！`;
+          this.formulaHost.textContent =
+            info.min === 0
+              ? `整时秘籍：分针指 12，时针指 ${info.h12} → ${info.h12}时整（${info.digital}）`
+              : info.min === 30
+                ? `半时秘籍：分针指 6，时针走过 ${info.h12} → ${info.h12}时半（${info.digital}）`
+                : `⏰ ${info.digital} = ${info.zh}（再走 ${info.min < 30 ? 30 - info.min : 60 - info.min} 分就到${info.min < 30 ? "半时" : "整时"}啦！）`;
+        } else {
+          this.captionHost.textContent = `当前 ${info.digital}（${info.zh} · ${info.sceneText}）。点「▶ 演示物理动画」看分针往前走半小时，也可以亲手拖动蓝色分针旋转！`;
+          this.formulaHost.textContent = `拨动分针或点演示，解锁整时/半时口诀 ⏰`;
+        }
+        this.formulaHost.classList.toggle("revealed", s.completed);
       } else if (this.activeLabId === "lab_shapes") {
         const s = this.state.shapes;
         const formulas = [
@@ -1833,6 +2210,7 @@ window.VisualMathLabs = (function () {
           if (this.activeLabId === "lab_make_ten") this.drawMake10(dt);
           else if (this.activeLabId === "lab_number_line") this.drawNumberLine(dt);
           else if (this.activeLabId === "lab_place_value") this.drawPlaceValue(dt);
+          else if (this.activeLabId === "lab_clock") this.drawClockLab(dt);
           else if (this.activeLabId === "lab_shapes") this.drawShapesLab(dt);
           else if (this.activeLabId === "lab_pattern") this.drawPatternLab(dt);
         }

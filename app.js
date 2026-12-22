@@ -79,6 +79,22 @@
 
   const VoiceSpeaker = {
     enabled: true,
+    rate: 0.96,
+    warmed: false,
+    warmUp() {
+      if (this.warmed) return;
+      this.warmed = true;
+      SoundFX.ensureCtx();
+      if ("speechSynthesis" in window) {
+        try {
+          window.speechSynthesis.getVoices();
+          const u = new SpeechSynthesisUtterance("");
+          u.volume = 0;
+          u.lang = "zh-CN";
+          window.speechSynthesis.speak(u);
+        } catch (err) {}
+      }
+    },
     speak(text, force = false) {
       if (!text) return;
       if (!force && !this.enabled) return;
@@ -87,7 +103,7 @@
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(text);
         utter.lang = "zh-CN";
-        utter.rate = 0.96;
+        utter.rate = Number(this.rate) || 0.96;
         utter.pitch = 1.08;
         window.speechSynthesis.speak(utter);
       } catch (err) {}
@@ -99,8 +115,140 @@
     }
   };
 
+  /* 本地古诗录音试听器（仅保存在浏览器内存试听，绝不上传） */
+  const PoemRecorder = {
+    recorder: null,
+    stream: null,
+    chunks: [],
+    audioUrl: null,
+    recording: false,
+    player: null,
+
+    isSupported() {
+      return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+    },
+
+    async start(onChange) {
+      this.cleanup();
+      if (!this.isSupported()) {
+        if (onChange) onChange({ state: "error", msg: "当前浏览器不支持麦克风录音，可直接大声朗读给爸妈听哦！" });
+        return;
+      }
+      try {
+        this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        let opts = {};
+        if (window.MediaRecorder.isTypeSupported) {
+          if (window.MediaRecorder.isTypeSupported("audio/mp4")) opts = { mimeType: "audio/mp4" };
+          else if (window.MediaRecorder.isTypeSupported("audio/webm")) opts = { mimeType: "audio/webm" };
+        }
+        this.chunks = [];
+        this.recorder = new window.MediaRecorder(this.stream, opts);
+        this.recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) this.chunks.push(e.data);
+        };
+        this.recorder.onstop = () => {
+          const blob = new Blob(this.chunks, { type: this.recorder?.mimeType || "audio/mp4" });
+          if (this.audioUrl) { try { URL.revokeObjectURL(this.audioUrl); } catch (err) {} }
+          this.audioUrl = URL.createObjectURL(blob);
+          this.releaseStream();
+          this.recording = false;
+          if (onChange) onChange({ state: "recorded", msg: "录好啦！点「听听我背的」回放（仅本地试听，不会上传）" });
+        };
+        this.recorder.start();
+        this.recording = true;
+        if (onChange) onChange({ state: "recording", msg: "正在录音中… 大声背完后点「停止录音」" });
+      } catch (err) {
+        this.releaseStream();
+        this.recording = false;
+        if (onChange) onChange({ state: "error", msg: "未获取麦克风权限，请在浏览器设置中允许麦克风后再试。" });
+      }
+    },
+
+    stop() {
+      if (this.recorder && this.recording) {
+        try { this.recorder.stop(); } catch (err) { this.releaseStream(); this.recording = false; }
+      }
+    },
+
+    play() {
+      if (!this.audioUrl) return false;
+      try {
+        if (this.player) { this.player.pause(); }
+        this.player = new Audio(this.audioUrl);
+        this.player.play().catch(() => {});
+        return true;
+      } catch (err) {
+        return false;
+      }
+    },
+
+    releaseStream() {
+      if (this.stream) {
+        try { this.stream.getTracks().forEach((t) => t.stop()); } catch (err) {}
+        this.stream = null;
+      }
+    },
+
+    cleanup() {
+      if (this.player) { try { this.player.pause(); } catch (err) {} this.player = null; }
+      if (this.recorder && this.recording) {
+        try { this.recorder.onstop = null; this.recorder.stop(); } catch (err) {}
+      }
+      this.recorder = null;
+      this.recording = false;
+      this.releaseStream();
+      if (this.audioUrl) { try { URL.revokeObjectURL(this.audioUrl); } catch (err) {} this.audioUrl = null; }
+      this.chunks = [];
+    }
+  };
+
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function classifyQuestion(mode, q) {
+    const id = String(q?.id || "");
+    if (id.startsWith("dyn_")) {
+      if (id.startsWith("dyn_split") || id.startsWith("dyn_compose")) return { key: "math_split", label: "合与分", kind: "math", target: "split_compose" };
+      if (id.startsWith("dyn_chain")) return { key: "math_chain", label: "连加连减", kind: "math", target: "chain_10" };
+      if (id.startsWith("dyn_add10") || id.startsWith("dyn_sub10") || id.startsWith("dyn_unk10")) return { key: "math_addsub10", label: "10以内加减", kind: "math", target: "add_sub_10" };
+      if (id.startsWith("dyn_ord_") || id.startsWith("dyn_scale")) return { key: "math_ord", label: "比轻重/第几", kind: "math", target: "ordinal_compare" };
+      if (id.startsWith("dyn_teen") || id.startsWith("dyn_neighbor") || id.startsWith("dyn_cmp")) return { key: "math_cmp", label: "比大小/11-20", kind: "math", target: "compare_num" };
+      if (id.startsWith("dyn_solid")) return { key: "math_solid", label: "立体图形", kind: "math", target: "solid_shapes" };
+      if (id.startsWith("dyn_wp_")) return { key: "math_wp", label: "看图列式", kind: "math", target: "word_picture" };
+      if (id.startsWith("dyn_mk10")) return { key: "math_mk10", label: "凑十进位加", kind: "math", target: "make_ten_20" };
+      if (id.startsWith("dyn_bk10")) return { key: "math_bk10", label: "破十退位减", kind: "math", target: "break_ten_20" };
+      if (id.startsWith("dyn_cls")) return { key: "math_cls", label: "分类(一)", kind: "math", target: "classify_items" };
+      if (id.startsWith("dyn_p100")) return { key: "math_p100", label: "100以内数位", kind: "math", target: "place_100" };
+      if (id.startsWith("dyn_tadd") || id.startsWith("dyn_tsub") || id.startsWith("dyn_dt") || id.startsWith("dyn_d1")) return { key: "math_tens", label: "整十/两位数速算", kind: "math", target: "tens_add_sub" };
+      if (id.startsWith("dyn_dd") || id.startsWith("dyn_rg_")) return { key: "math_dd", label: "两位数进退位", kind: "math", target: "two_digit_calc" };
+      if (id.startsWith("dyn_clk_")) return { key: "math_clock", label: "认识钟表", kind: "math", target: "clock_time" };
+      if (id.startsWith("dyn_rmb_")) return { key: "math_rmb", label: "人民币元角分", kind: "math", target: "rmb_money" };
+      return { key: "math_mix", label: "数学综合", kind: "math", target: "all_mix" };
+    }
+    if (mode === "drag_puzzle") return { key: "math_pattern", label: "规律与图形拼图", kind: "pool", target: "drag_puzzle" };
+    if (mode === "ice_match") return { key: "cn_match", label: "语文配对识字", kind: "pool", target: "ice_match" };
+    if (mode === "poem_chain") return { key: "cn_poem", label: "古诗背诵接龙", kind: "pool", target: "poem_chain" };
+    if (mode === "cn_quiz") {
+      const tagMap = {
+        zhengti: "整体认读音节",
+        jqx: "j q x 拼写",
+        jilei: "日积月累",
+        duoyin: "高频多音字",
+        biaodian: "标点符号"
+      };
+      const tag = q?.tag || "all";
+      return { key: `cn_${tag}`, label: tagMap[tag] || "语文专项", kind: "cn_quiz", target: tag };
+    }
+    return { key: "general", label: "综合闯关", kind: "math", target: "all_mix" };
+  }
+
   /* ==========================================================================
-     2. 本地持久化存储（支持从旧版无缝迁移打卡与错题）
+     2. 本地持久化存储（支持永久错题档案、薄弱点统计、存档码防丢导入导出）
      ========================================================================== */
   const StorageManager = {
     KEY: "starpet_winter_study_v1",
@@ -119,7 +267,7 @@
     createDefault() {
       const today = this.getTodayKey();
       return {
-        version: 1,
+        version: 2,
         candies: 10,
         totalCandies: 10,
         eggs: 1, // 见面礼 1 颗免费神秘精灵蛋，打开就能体验孵蛋！
@@ -141,12 +289,84 @@
         },
         wrongIds: [],
         wrongBank: {},
+        wrongHistory: [],
+        categoryStats: {},
         visualCompleted: [],
         settings: {
           soundEnabled: true,
-          voiceEnabled: true
+          voiceEnabled: true,
+          voiceRate: 0.96,
+          unlockAllDays: false
         }
       };
+    },
+
+    normalizeState(rawObj) {
+      const def = this.createDefault();
+      const p = rawObj && typeof rawObj === "object" ? rawObj : {};
+      const merged = {
+        ...def,
+        ...p,
+        pets: {
+          owned: Array.isArray(p.pets?.owned) && p.pets.owned.length ? p.pets.owned : ["fire_dino"],
+          activeId: p.pets?.activeId || "fire_dino",
+          expMap: p.pets?.expMap && typeof p.pets.expMap === "object" ? p.pets.expMap : { fire_dino: 0 }
+        },
+        adventure: {
+          clearedDays: Array.isArray(p.adventure?.clearedDays) ? p.adventure.clearedDays : [],
+          dailyProgress: p.adventure?.dailyProgress && typeof p.adventure.dailyProgress === "object" ? p.adventure.dailyProgress : {},
+          selectedDay: Number(p.adventure?.selectedDay || 1)
+        },
+        stats: {
+          monstersDefeated: Number(p.stats?.monstersDefeated || 0),
+          bossWins: Number(p.stats?.bossWins || 0)
+        },
+        wrongIds: Array.isArray(p.wrongIds) ? p.wrongIds : [],
+        wrongBank: p.wrongBank && typeof p.wrongBank === "object" ? p.wrongBank : {},
+        wrongHistory: Array.isArray(p.wrongHistory) ? p.wrongHistory : [],
+        categoryStats: p.categoryStats && typeof p.categoryStats === "object" ? p.categoryStats : {},
+        visualCompleted: Array.isArray(p.visualCompleted) ? p.visualCompleted : [],
+        checkInDates: Array.isArray(p.checkInDates) ? p.checkInDates : [],
+        dailyHistory: p.dailyHistory && typeof p.dailyHistory === "object" ? p.dailyHistory : def.dailyHistory,
+        settings: {
+          ...def.settings,
+          ...(p.settings || {}),
+          voiceRate: Number(p.settings?.voiceRate || 0.96),
+          unlockAllDays: !!p.settings?.unlockAllDays
+        }
+      };
+
+      // 无缝迁移旧版 wrongIds / wrongBank 到永久 wrongHistory
+      if (merged.wrongHistory.length === 0 && merged.wrongIds.length > 0) {
+        const today = this.getTodayKey();
+        merged.wrongIds.forEach((wid) => {
+          const found = findQuestionById(wid, merged.wrongBank);
+          if (!found) return;
+          const cat = classifyQuestion(found.mode, found.q);
+          merged.wrongHistory.push({
+            id: wid,
+            catKey: cat.key,
+            catLabel: cat.label,
+            mode: found.mode,
+            term: found.q.term || "g1s1",
+            expr: found.q.expr || found.q.targetLine || found.q.formula || found.q.prompt || wid,
+            prompt: found.q.prompt || "",
+            rightAnswer: found.q.answer !== undefined ? String(found.q.answer) : (found.q.targetLine || "全部配对正确"),
+            hint: found.q.hint || "",
+            lastWrongChoice: "",
+            wrongCount: 1,
+            reviewCorrect: 0,
+            firstWrongAt: today,
+            lastWrongAt: today,
+            mastered: false,
+            snapshot: found
+          });
+        });
+      }
+
+      this.syncWrongIds(merged);
+      this.ensureToday(merged);
+      return merged;
     },
 
     load() {
@@ -154,33 +374,7 @@
       try {
         const raw = window.localStorage.getItem(this.KEY);
         if (raw) {
-          const p = JSON.parse(raw);
-          const merged = {
-            ...def,
-            ...p,
-            pets: {
-              owned: Array.isArray(p.pets?.owned) && p.pets.owned.length ? p.pets.owned : ["fire_dino"],
-              activeId: p.pets?.activeId || "fire_dino",
-              expMap: p.pets?.expMap && typeof p.pets.expMap === "object" ? p.pets.expMap : { fire_dino: 0 }
-            },
-            adventure: {
-              clearedDays: Array.isArray(p.adventure?.clearedDays) ? p.adventure.clearedDays : [],
-              dailyProgress: p.adventure?.dailyProgress && typeof p.adventure.dailyProgress === "object" ? p.adventure.dailyProgress : {},
-              selectedDay: Number(p.adventure?.selectedDay || 1)
-            },
-            stats: {
-              monstersDefeated: Number(p.stats?.monstersDefeated || 0),
-              bossWins: Number(p.stats?.bossWins || 0)
-            },
-            wrongIds: Array.isArray(p.wrongIds) ? p.wrongIds : [],
-            wrongBank: p.wrongBank && typeof p.wrongBank === "object" ? p.wrongBank : {},
-            visualCompleted: Array.isArray(p.visualCompleted) ? p.visualCompleted : [],
-            checkInDates: Array.isArray(p.checkInDates) ? p.checkInDates : [],
-            dailyHistory: p.dailyHistory && typeof p.dailyHistory === "object" ? p.dailyHistory : def.dailyHistory,
-            settings: { ...def.settings, ...(p.settings || {}) }
-          };
-          this.ensureToday(merged);
-          return merged;
+          return this.normalizeState(JSON.parse(raw));
         }
 
         // 平滑迁移旧版打卡、错题与累计奖励
@@ -194,11 +388,17 @@
           def.adventure.clearedDays = Array.isArray(old.adventure?.clearedDays) ? old.adventure.clearedDays : [];
           def.adventure.selectedDay = Number(old.adventure?.selectedDay || 1);
           def.stats.bossWins = Number(old.stats?.bossWins || 0);
+          return this.normalizeState(def);
         }
       } catch (err) {}
       this.ensureToday(def);
       this.save(def);
       return def;
+    },
+
+    syncWrongIds(state) {
+      if (!Array.isArray(state.wrongHistory)) state.wrongHistory = [];
+      state.wrongIds = state.wrongHistory.filter((e) => !e.mastered).map((e) => e.id);
     },
 
     ensureToday(state) {
@@ -216,6 +416,27 @@
       const fresh = this.createDefault();
       this.save(fresh);
       return fresh;
+    },
+
+    exportCode(state) {
+      const json = JSON.stringify(state);
+      return "STARPET1:" + btoa(unescape(encodeURIComponent(json)));
+    },
+
+    importCode(rawCode) {
+      const code = String(rawCode || "").trim();
+      if (!code.startsWith("STARPET1:")) {
+        throw new Error("存档码格式不对，必须以 STARPET1: 开头");
+      }
+      const b64 = code.slice("STARPET1:".length).trim();
+      const json = decodeURIComponent(escape(atob(b64)));
+      const parsed = JSON.parse(json);
+      if (!parsed || typeof parsed !== "object" || !parsed.pets) {
+        throw new Error("存档内容损坏或版本不兼容");
+      }
+      const normalized = this.normalizeState(parsed);
+      this.save(normalized);
+      return normalized;
     },
 
     getStreak(state) {
@@ -249,23 +470,94 @@
       this.save(state);
     },
 
-    recordAnswer(state, qId, isCorrect, earned = 0, snapshot = null) {
+    recordAnswer(state, qId, isCorrect, earned = 0, meta = null) {
       const rec = this.ensureToday(state);
+      const today = this.getTodayKey();
       rec.answered += 1;
+      if (!Array.isArray(state.wrongHistory)) state.wrongHistory = [];
+      if (!state.categoryStats || typeof state.categoryStats !== "object") state.categoryStats = {};
       if (!state.wrongBank || typeof state.wrongBank !== "object") state.wrongBank = {};
+
+      const qObj = meta?.q || null;
+      const mode = meta?.mode || "math_fight";
+      if (qObj) {
+        const cat = classifyQuestion(mode, qObj);
+        if (!state.categoryStats[cat.key]) {
+          state.categoryStats[cat.key] = {
+            label: cat.label,
+            kind: cat.kind,
+            target: cat.target,
+            attempted: 0,
+            wrong: 0,
+            right: 0
+          };
+        }
+        const st = state.categoryStats[cat.key];
+        st.label = cat.label;
+        st.kind = cat.kind;
+        st.target = cat.target;
+        st.attempted += 1;
+        if (isCorrect) st.right += 1;
+        else st.wrong += 1;
+      }
+
       if (isCorrect) {
         rec.correct += 1;
-        state.wrongIds = state.wrongIds.filter((id) => id !== qId);
-        if (qId && state.wrongBank[qId]) delete state.wrongBank[qId];
+        // 只有「一次答对」(cleanSolve === true) 才把错题标为已掌握；历史记录永久保留不删除！
+        const existing = qId ? state.wrongHistory.find((e) => e.id === qId) : null;
+        if (existing && meta?.cleanSolve === true) {
+          existing.mastered = true;
+          existing.reviewCorrect = (existing.reviewCorrect || 0) + 1;
+          existing.lastMasteredAt = today;
+        }
         if (earned > 0) this.awardCandies(state, earned, true);
-      } else if (qId && !state.wrongIds.includes(qId)) {
-        state.wrongIds.push(qId);
+      } else if (qId) {
+        const existing = state.wrongHistory.find((e) => e.id === qId);
+        const snapshot = qObj ? { mode, q: JSON.parse(JSON.stringify(qObj)) } : null;
+        const wrongChoice = meta?.wrongChoice !== undefined && meta?.wrongChoice !== null ? String(meta.wrongChoice) : "";
+        if (existing) {
+          existing.wrongCount = (existing.wrongCount || 0) + 1;
+          existing.lastWrongAt = today;
+          existing.mastered = false;
+          if (wrongChoice) existing.lastWrongChoice = wrongChoice;
+          if (snapshot) existing.snapshot = snapshot;
+        } else if (qObj) {
+          const cat = classifyQuestion(mode, qObj);
+          const displayExpr = qObj.expr || qObj.targetLine || qObj.formula || qObj.prompt || qId;
+          const rightAns = qObj.answer !== undefined
+            ? String(qObj.answer)
+            : (qObj.targetLine ? qObj.targetLine : "全部配对正确");
+          state.wrongHistory.unshift({
+            id: qId,
+            catKey: cat.key,
+            catLabel: cat.label,
+            mode,
+            term: qObj.term || "g1s1",
+            expr: displayExpr,
+            prompt: qObj.prompt || "",
+            rightAnswer: rightAns,
+            hint: qObj.hint || "",
+            lastWrongChoice: wrongChoice,
+            wrongCount: 1,
+            reviewCorrect: 0,
+            firstWrongAt: today,
+            lastWrongAt: today,
+            mastered: false,
+            snapshot
+          });
+          // 仅在极端超量（>300道）时清理最早的已掌握项，保证常规寒假错题永久完整留存
+          if (state.wrongHistory.length > 300) {
+            for (let i = state.wrongHistory.length - 1; i >= 0; i--) {
+              if (state.wrongHistory[i].mastered) { state.wrongHistory.splice(i, 1); break; }
+            }
+          }
+        }
         if (snapshot && String(qId).startsWith("dyn_")) {
           state.wrongBank[qId] = snapshot;
-          const keys = Object.keys(state.wrongBank);
-          if (keys.length > 20) delete state.wrongBank[keys[0]];
         }
       }
+
+      this.syncWrongIds(state);
       this.save(state);
     }
   };
@@ -314,6 +606,7 @@
   const App = {
     state: null,
     activeTab: "adventure",
+    wrongFilter: "pending",
     pendingVisualTask: null,
     celebrationHandlers: { primary: null, secondary: null },
     session: {
@@ -325,6 +618,9 @@
       items: [],
       index: 0,
       solvedCurrent: false,
+      currentMistakes: 0,
+      firstTryCorrect: 0,
+      totalMistakes: 0,
       earnedCandies: 0,
       rewardBonus: 0,
       combo: 0,
@@ -338,8 +634,17 @@
       this.state = StorageManager.load();
       SoundFX.enabled = this.state.settings.soundEnabled;
       VoiceSpeaker.enabled = this.state.settings.voiceEnabled;
+      VoiceSpeaker.rate = Number(this.state.settings.voiceRate || 0.96);
       this.cacheDom();
       this.bindEvents();
+
+      // iOS 首次触摸预热音频上下文与语音合成引擎，避免首句静音
+      document.addEventListener("pointerdown", () => VoiceSpeaker.warmUp(), { once: true, passive: true });
+
+      // 注册 PWA Service Worker 离线缓存（仅限 https 或 localhost）
+      if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
 
       // 初始化 60fps Canvas 物理数学微课实验室
       LABS.init({
@@ -371,6 +676,7 @@
         studyTimerText: document.getElementById("study-timer-text"),
         dailyGoalFill: document.getElementById("daily-goal-fill"),
         dailyGoalHint: document.getElementById("daily-goal-hint"),
+        btnSpeedToggle: document.getElementById("btn-speed-toggle"),
         btnVoiceToggle: document.getElementById("btn-voice-toggle"),
         btnSoundToggle: document.getElementById("btn-sound-toggle"),
         btnParentModal: document.getElementById("btn-parent-modal"),
@@ -473,6 +779,7 @@
         // Celebration Modal
         celebrationModal: document.getElementById("celebration-modal"),
         celIcon: document.getElementById("celebration-icon"),
+        celStars: document.getElementById("celebration-stars"),
         celTitle: document.getElementById("celebration-title"),
         celDesc: document.getElementById("celebration-desc"),
         btnCelPrimary: document.getElementById("btn-celebration-primary"),
@@ -486,6 +793,17 @@
         pMapDone: document.getElementById("p-map-done"),
         pAccuracy: document.getElementById("p-accuracy"),
         pWrongNum: document.getElementById("p-wrong-num"),
+        pWrongTotal: document.getElementById("p-wrong-total"),
+        btnToggleUnlockAll: document.getElementById("btn-toggle-unlock-all"),
+        weaknessSummary: document.getElementById("weakness-summary"),
+        weaknessList: document.getElementById("weakness-list"),
+        wfTabs: Array.from(document.querySelectorAll(".wf-tab")),
+        btnReviewPending: document.getElementById("btn-review-pending"),
+        btnReviewAllWrong: document.getElementById("btn-review-all-wrong"),
+        wrongHistoryList: document.getElementById("wrong-history-list"),
+        btnExportSave: document.getElementById("btn-export-save"),
+        btnImportSave: document.getElementById("btn-import-save"),
+        backupStatus: document.getElementById("backup-status"),
         checkinCalendar: document.getElementById("checkin-calendar"),
         btnResetData: document.getElementById("btn-reset-data")
       };
@@ -504,6 +822,17 @@
         if (SoundFX.enabled) SoundFX.tap();
       });
 
+      this.dom.btnSpeedToggle.addEventListener("click", () => {
+        SoundFX.tap();
+        const isSlow = Number(this.state.settings.voiceRate || 0.96) < 0.85;
+        const nextRate = isSlow ? 0.96 : 0.78;
+        this.state.settings.voiceRate = nextRate;
+        VoiceSpeaker.rate = nextRate;
+        StorageManager.save(this.state);
+        this.renderHeader();
+        VoiceSpeaker.speak(isSlow ? "已恢复正常语速" : "已切换慢速朗读", true);
+      });
+
       this.dom.btnVoiceToggle.addEventListener("click", () => {
         this.state.settings.voiceEnabled = !this.state.settings.voiceEnabled;
         VoiceSpeaker.enabled = this.state.settings.voiceEnabled;
@@ -516,6 +845,98 @@
       this.dom.btnParentModal.addEventListener("click", () => { SoundFX.tap(); this.openParentModal(); });
       this.dom.btnParentClose.addEventListener("click", () => this.dom.parentModal.classList.add("hidden"));
       this.dom.parentModal.addEventListener("click", (e) => { if (e.target === this.dom.parentModal) this.dom.parentModal.classList.add("hidden"); });
+
+      this.dom.btnToggleUnlockAll.addEventListener("click", () => {
+        SoundFX.tap();
+        const cur = !!this.state.settings.unlockAllDays;
+        if (!cur && !window.confirm("确定开启「自由选天/跳关模式」吗？开启后可任意切换 1~21 天预览或复学。")) return;
+        this.state.settings.unlockAllDays = !cur;
+        StorageManager.save(this.state);
+        this.renderAdventure();
+        this.openParentModal();
+      });
+
+      this.dom.wfTabs.forEach((tab) => {
+        tab.addEventListener("click", () => {
+          SoundFX.tap();
+          this.wrongFilter = tab.dataset.filter || "pending";
+          this.renderWrongHistory(this.wrongFilter);
+        });
+      });
+
+      this.dom.btnReviewPending.addEventListener("click", () => {
+        SoundFX.tap();
+        const pending = (this.state.wrongHistory || []).filter((e) => !e.mastered && (e.snapshot || findQuestionById(e.id, this.state.wrongBank)));
+        if (!pending.length) return;
+        const items = shuffle(pending).slice(0, 5).map((e) => e.snapshot || findQuestionById(e.id, this.state.wrongBank)).filter(Boolean);
+        if (!items.length) return;
+        this.dom.parentModal.classList.add("hidden");
+        this.launchQuizSession({
+          type: "boss",
+          mode: "boss",
+          title: "待攻克错题专练",
+          items,
+          rewardBonus: 8,
+          monsterKey: "boss_golem",
+          monsterName: "错题岩石怪"
+        });
+      });
+
+      this.dom.btnReviewAllWrong.addEventListener("click", () => {
+        SoundFX.tap();
+        const all = (this.state.wrongHistory || []).filter((e) => e.snapshot || findQuestionById(e.id, this.state.wrongBank));
+        if (!all.length) return;
+        const items = shuffle(all).slice(0, 5).map((e) => e.snapshot || findQuestionById(e.id, this.state.wrongBank)).filter(Boolean);
+        if (!items.length) return;
+        this.dom.parentModal.classList.add("hidden");
+        this.launchQuizSession({
+          type: "boss",
+          mode: "boss",
+          title: "历史错题复学抽查",
+          items,
+          rewardBonus: 8,
+          monsterKey: "boss_kraken",
+          monsterName: "复学大魔王"
+        });
+      });
+
+      this.dom.btnExportSave.addEventListener("click", async () => {
+        SoundFX.tap();
+        const code = StorageManager.exportCode(this.state);
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(code);
+            this.dom.backupStatus.className = "backup-status";
+            this.dom.backupStatus.textContent = `✅ 已复制存档码（${code.length} 字符），请粘贴保存到微信/备忘录防丢！`;
+            return;
+          }
+        } catch (err) {}
+        this.dom.backupStatus.className = "backup-status";
+        this.dom.backupStatus.textContent = "已生成存档码，请在弹窗中全选复制保存。";
+        window.prompt("请全选复制下方存档码并妥善保存（以 STARPET1: 开头）：", code);
+      });
+
+      this.dom.btnImportSave.addEventListener("click", () => {
+        SoundFX.tap();
+        const raw = window.prompt("请粘贴之前复制的 STARPET1: 存档码（将覆盖当前设备进度）：");
+        if (!raw) return;
+        try {
+          this.state = StorageManager.importCode(raw);
+          SoundFX.enabled = this.state.settings.soundEnabled;
+          VoiceSpeaker.enabled = this.state.settings.voiceEnabled;
+          VoiceSpeaker.rate = Number(this.state.settings.voiceRate || 0.96);
+          this.renderAll();
+          this.openParentModal();
+          this.dom.backupStatus.className = "backup-status";
+          this.dom.backupStatus.textContent = "✅ 存档已成功恢复！";
+          SoundFX.lightUp();
+        } catch (err) {
+          this.dom.backupStatus.className = "backup-status err";
+          this.dom.backupStatus.textContent = `❌ 恢复失败：${err.message || "存档码无效"}`;
+          SoundFX.wrong();
+        }
+      });
+
       this.dom.btnResetData.addEventListener("click", () => {
         if (!window.confirm("确定要清空所有本地学习记录和精灵图鉴重新开始吗？")) return;
         this.state = StorageManager.reset();
@@ -646,6 +1067,9 @@
 
       this.dom.btnSoundToggle.classList.toggle("is-off", !SoundFX.enabled);
       this.dom.btnVoiceToggle.classList.toggle("is-off", !VoiceSpeaker.enabled);
+      const isSlow = Number(this.state.settings.voiceRate || 0.96) < 0.85;
+      this.dom.btnSpeedToggle.textContent = isSlow ? "慢" : "1x";
+      this.dom.btnSpeedToggle.classList.toggle("is-slow", isSlow);
     },
 
     startStudyTimer() {
@@ -689,6 +1113,7 @@
 
     /* ==================== TAB 1: 21 天冒险计划 ==================== */
     getMaxUnlockedDay() {
+      if (this.state.settings?.unlockAllDays) return 21;
       const cleared = this.state.adventure.clearedDays || [];
       const highest = cleared.length ? Math.max(...cleared) : 0;
       return Math.min(21, Math.max(1, highest + 1));
@@ -884,11 +1309,12 @@
       return { justClearedDay, plan };
     },
 
-    showDayClearedCelebration(plan) {
+    showDayClearedCelebration(plan, stars = null) {
       SoundFX.evolve();
       VoiceSpeaker.speak(`太厉害啦！第${plan.day}天全部任务满星通关，获得一颗神秘精灵蛋！`);
       this.openCelebration({
         icon: "🎉",
+        stars,
         title: `第 ${plan.day} 天满星通关！`,
         desc: `恭喜完成今天全部 5 项 45 分钟任务！大礼包已入账：+${plan.reward} 🍬 星光糖果 + 1 颗神秘精灵蛋 🥚！`,
         primaryLabel: "去精灵屋敲蛋！",
@@ -1192,12 +1618,13 @@
     startBossBattle(opts) {
       const chosen = [];
       const usedIds = new Set();
-      // 1. 优先把孩子错题本里的题目（含动态生成的错题）拿出来复仇！
-      for (const wid of shuffle(this.state.wrongIds)) {
-        const found = findQuestionById(wid, this.state.wrongBank);
-        if (found && chosen.length < 4) {
+      // 1. 优先从永久错题档案中抽取「待攻克」题目（含完整动态题快照）复仇！
+      const pending = (this.state.wrongHistory || []).filter((e) => !e.mastered);
+      for (const entry of shuffle(pending)) {
+        const found = entry.snapshot || findQuestionById(entry.id, this.state.wrongBank);
+        if (found && chosen.length < 4 && !usedIds.has(entry.id)) {
           chosen.push(found);
-          usedIds.add(wid);
+          usedIds.add(entry.id);
         }
       }
       // 2. 其余槽位由动态数学引擎 + 语文专项 + 古诗随机补齐，每次都不重样！
@@ -1244,6 +1671,9 @@
         items: cfg.items,
         index: 0,
         solvedCurrent: false,
+        currentMistakes: 0,
+        firstTryCorrect: 0,
+        totalMistakes: 0,
         earnedCandies: 0,
         rewardBonus: cfg.rewardBonus || 0,
         combo: 0,
@@ -1275,6 +1705,7 @@
 
     closeQuiz() {
       VoiceSpeaker.stop();
+      PoemRecorder.cleanup();
       this.dom.quizModal.classList.add("hidden");
       this.renderAll();
     },
@@ -1284,7 +1715,9 @@
       if (!item) return;
       const { mode, q } = item;
 
+      PoemRecorder.cleanup();
       this.session.solvedCurrent = false;
+      this.session.currentMistakes = 0;
       this.dom.quizProgressDots.innerHTML = this.session.items
         .map((_, i) => `<span class="q-dot ${i < this.session.index ? "done" : i === this.session.index ? "current" : ""}"></span>`)
         .join("");
@@ -1386,7 +1819,7 @@
             btn.classList.add("is-correct");
             this.handleQuestionCorrect(q);
           } else {
-            this.handleQuestionWrong(q, btn, "再仔细算一算，精灵护盾保护你！");
+            this.handleQuestionWrong(q, btn, "再仔细算一算，精灵护盾保护你！", val);
           }
         });
         arena.appendChild(btn);
@@ -1411,7 +1844,7 @@
             btn.classList.add("is-correct");
             this.handleQuestionCorrect(q);
           } else {
-            this.handleQuestionWrong(q, btn, "差一点点，点一下「小提示」再试试！");
+            this.handleQuestionWrong(q, btn, "差一点点，点一下「小提示」再试试！", val);
           }
         });
         this.dom.quizChoices.appendChild(btn);
@@ -1444,7 +1877,7 @@
             if (drop) { drop.textContent = String(val); drop.classList.add("filled"); }
             this.handleQuestionCorrect(q);
           } else {
-            this.handleQuestionWrong(q, btn, "差一点点，再观察下规律或形状！");
+            this.handleQuestionWrong(q, btn, "差一点点，再观察下规律或形状！", val);
           }
         });
         this.dom.quizChoices.appendChild(btn);
@@ -1506,7 +1939,7 @@
             if (c) c.textContent = String(matched);
             if (matched >= roundPairs.length) this.handleQuestionCorrect(q);
           } else {
-            this.handleQuestionWrong(q, btn, "这一对不匹配哦，换一个再试试！");
+            this.handleQuestionWrong(q, btn, "这一对不匹配哦，换一个再试试！", `${selL.textContent} ≠ ${btn.textContent}`);
             selL.classList.remove("selected");
             selL = null;
           }
@@ -1548,21 +1981,79 @@
             if (stepIdx >= targetChars.length) {
               VoiceSpeaker.speak(q.fullSpeak, true);
               this.handleQuestionCorrect(q, `🍡 串出诗句「${q.targetLine}」！`);
+              this.appendPoemRecorderBar();
             }
           } else {
-            this.handleQuestionWrong(q, btn, `想想第 ${stepIdx + 1} 个字念「${q.targetPinyin[stepIdx]}」！`);
+            this.handleQuestionWrong(q, btn, `想想第 ${stepIdx + 1} 个字念「${q.targetPinyin[stepIdx]}」！`, `${ch}（第${stepIdx + 1}字）`);
           }
         });
         poolHost.appendChild(btn);
       });
     },
 
-    handleQuestionWrong(q, btn, msg) {
+    appendPoemRecorderBar() {
+      if (this.dom.quizStage.querySelector(".poem-rec-bar")) return;
+      const bar = document.createElement("div");
+      bar.className = "poem-rec-bar";
+      bar.innerHTML = `
+        <div class="poem-rec-btns">
+          <button type="button" class="rec-btn" id="btn-poem-rec">🎙️ 录一遍自己背</button>
+          <button type="button" class="play-rec-btn hidden" id="btn-poem-play">▶️ 听听我背的</button>
+        </div>
+        <span class="rec-status-tip" id="poem-rec-tip">仅本地录音试听，不会上传到任何服务器</span>
+      `;
+      this.dom.quizStage.appendChild(bar);
+      const recBtn = document.getElementById("btn-poem-rec");
+      const playBtn = document.getElementById("btn-poem-play");
+      const tipEl = document.getElementById("poem-rec-tip");
+
+      recBtn.addEventListener("click", () => {
+        SoundFX.tap();
+        if (PoemRecorder.recording) {
+          PoemRecorder.stop();
+          recBtn.classList.remove("is-recording");
+          recBtn.textContent = "🎙️ 重新录一遍";
+          return;
+        }
+        VoiceSpeaker.stop();
+        playBtn.classList.add("hidden");
+        PoemRecorder.start(({ state, msg }) => {
+          tipEl.textContent = msg;
+          if (state === "recording") {
+            recBtn.classList.add("is-recording");
+            recBtn.textContent = "⏹️ 停止录音";
+          } else if (state === "recorded") {
+            recBtn.classList.remove("is-recording");
+            recBtn.textContent = "🎙️ 重新录一遍";
+            playBtn.classList.remove("hidden");
+          } else if (state === "error") {
+            recBtn.classList.remove("is-recording");
+            recBtn.textContent = "🎙️ 录一遍自己背";
+          }
+        });
+      });
+
+      playBtn.addEventListener("click", () => {
+        SoundFX.tap();
+        VoiceSpeaker.stop();
+        PoemRecorder.play();
+      });
+    },
+
+    handleQuestionWrong(q, btn, msg, wrongChoice = "") {
       this.session.combo = 0;
+      this.session.currentMistakes += 1;
+      this.session.totalMistakes += 1;
       this.dom.comboPill.classList.add("hidden");
       SoundFX.wrong();
       const curItem = this.session.items[this.session.index];
-      StorageManager.recordAnswer(this.state, q.id, false, 0, curItem ? { mode: curItem.mode, q: curItem.q } : null);
+      StorageManager.recordAnswer(
+        this.state,
+        q.id,
+        false,
+        0,
+        curItem ? { mode: curItem.mode, q: curItem.q, wrongChoice, cleanSolve: false } : null
+      );
       PET_GFX.BattleArena.triggerMiss();
       if (btn) {
         btn.classList.remove("is-wrong");
@@ -1570,11 +2061,14 @@
         btn.classList.add("is-wrong");
       }
       this.dom.quizFeedback.className = "quiz-feedback retry";
-      this.dom.quizFeedback.textContent = msg;
+      this.dom.quizFeedback.textContent = `${msg}（已记入错题档案）`;
     },
 
     handleQuestionCorrect(q, customPrefix = "") {
       this.session.solvedCurrent = true;
+      const cleanSolve = this.session.currentMistakes === 0;
+      if (cleanSolve) this.session.firstTryCorrect += 1;
+
       this.session.combo += 1;
       const comboBonus = this.session.combo >= 2 ? 1 : 0;
       const earned = 2 + comboBonus;
@@ -1591,13 +2085,22 @@
       PET_GFX.BattleArena.triggerAttack(this.session.combo, this.session.hp);
       SoundFX.skillHit();
 
-      StorageManager.recordAnswer(this.state, q.id, true, earned);
+      const curItem = this.session.items[this.session.index];
+      StorageManager.recordAnswer(
+        this.state,
+        q.id,
+        true,
+        earned,
+        curItem ? { mode: curItem.mode, q: curItem.q, cleanSolve } : { cleanSolve }
+      );
       this.renderHeader();
 
       const pet = getPetById(this.state.pets.activeId);
       const prefix = customPrefix || `⚡ ${pet.name}释放「${pet.skillName}」！`;
       this.dom.quizFeedback.className = "quiz-feedback success";
-      this.dom.quizFeedback.textContent = `${prefix} +${earned} 🍬 糖果！`;
+      this.dom.quizFeedback.textContent = cleanSolve
+        ? `${prefix} +${earned} 🍬 糖果！`
+        : `${prefix} 答对啦 +${earned} 🍬（本题曾答错，下次一次答对才标已掌握）`;
       this.dom.btnQuizNext.textContent = this.session.index + 1 >= this.session.items.length ? "击飞怪兽领奖 🏆" : "下一招 →";
       this.dom.btnQuizNext.classList.remove("hidden");
     },
@@ -1609,13 +2112,30 @@
         return;
       }
 
-      this.state.stats.monstersDefeated = (this.state.stats.monstersDefeated || 0) + 1;
+      const totalQ = this.session.items.length || 1;
+      const ratio = this.session.firstTryCorrect / totalQ;
+      let stars = 1;
+      let starBonus = 0;
+      if (this.session.totalMistakes === 0) {
+        stars = 3;
+        starBonus = 4;
+      } else if (ratio >= 0.6) {
+        stars = 2;
+        starBonus = 2;
+      }
+      if (starBonus > 0) StorageManager.awardCandies(this.state, starBonus, false);
+
       let droppedEgg = false;
-      if (this.session.type === "boss") {
-        this.state.stats.bossWins += 1;
-        this.state.eggs += 1;
-        droppedEgg = true;
-        StorageManager.awardCandies(this.state, this.session.rewardBonus, true);
+      if (this.session.type !== "review_single") {
+        this.state.stats.monstersDefeated = (this.state.stats.monstersDefeated || 0) + 1;
+        if (this.session.type === "boss") {
+          this.state.stats.bossWins += 1;
+          this.state.eggs += 1;
+          droppedEgg = true;
+          StorageManager.awardCandies(this.state, this.session.rewardBonus, true);
+        } else if (this.session.rewardBonus > 0) {
+          StorageManager.awardCandies(this.state, this.session.rewardBonus, true);
+        }
       } else if (this.session.rewardBonus > 0) {
         StorageManager.awardCandies(this.state, this.session.rewardBonus, true);
       }
@@ -1627,24 +2147,36 @@
 
       this.closeQuiz();
       if (dayRes.justClearedDay && dayRes.plan) {
-        this.showDayClearedCelebration(dayRes.plan);
+        this.showDayClearedCelebration(dayRes.plan, stars);
         return;
       }
 
       SoundFX.lightUp();
-      const totalGot = this.session.earnedCandies + this.session.rewardBonus;
+      const totalGot = this.session.earnedCandies + this.session.rewardBonus + starBonus;
+      const starText = stars === 3
+        ? `三星零失误！额外奖励 +${starBonus}🍬`
+        : stars === 2
+          ? `二星表现很棒！额外奖励 +${starBonus}🍬`
+          : `完成闯关！错题已收入档案，再练一次争取拿三星哦`;
+      const isSingleReview = this.session.type === "review_single";
       this.openCelebration({
         icon: droppedEgg ? "🥚" : "🏆",
-        title: `击败「${this.session.monsterName}」！`,
+        stars,
+        title: isSingleReview ? "错题复练完成！" : `击败「${this.session.monsterName}」！`,
         desc: droppedEgg
-          ? `大获全胜！爆出 +${totalGot} 🍬 星光糖果 + 1 颗神秘精灵蛋 🥚，快去精灵屋敲开看看吧！`
-          : `漂亮！收获 +${totalGot} 🍬 星光糖果，你的精灵也获得了成长经验！`,
-        primaryLabel: droppedEgg ? "去精灵屋孵蛋！" : "继续下一项冒险！",
-        onPrimary: droppedEgg ? () => { this.switchTab("pets"); this.openHatchModal(); } : null
+          ? `${starText}。共收获 +${totalGot} 🍬 + 1 颗神秘精灵蛋 🥚！`
+          : `${starText}。共收获 +${totalGot} 🍬 星光糖果！`,
+        primaryLabel: droppedEgg ? "去精灵屋孵蛋！" : isSingleReview ? "回到错题档案" : "继续下一项冒险！",
+        secondaryLabel: isSingleReview ? "关闭" : "",
+        onPrimary: droppedEgg
+          ? () => { this.switchTab("pets"); this.openHatchModal(); }
+          : isSingleReview
+            ? () => this.openParentModal()
+            : null
       });
     },
 
-    /* ==================== 奖状 / 庆祝 / 家长中心 ==================== */
+    /* ==================== 奖状 / 庆祝 / 家长中心与永久错题档案 ==================== */
     openCertModal() {
       const daysCleared = this.state.adventure.clearedDays.length;
       const ownedCnt = this.state.pets.owned.length;
@@ -1667,6 +2199,16 @@
 
     openCelebration(cfg) {
       this.dom.celIcon.textContent = cfg.icon || "✨";
+      if (this.dom.celStars) {
+        if (typeof cfg.stars === "number" && cfg.stars >= 1) {
+          this.dom.celStars.innerHTML = [1, 2, 3]
+            .map((i) => `<span class="${i <= cfg.stars ? "star-on" : "star-off"}">⭐</span>`)
+            .join("");
+          this.dom.celStars.classList.remove("hidden");
+        } else {
+          this.dom.celStars.classList.add("hidden");
+        }
+      }
       this.dom.celTitle.textContent = cfg.title || "太棒了！";
       this.dom.celDesc.textContent = cfg.desc || "";
       this.dom.btnCelPrimary.textContent = cfg.primaryLabel || "继续！";
@@ -1684,11 +2226,19 @@
     openParentModal() {
       const todayRec = StorageManager.ensureToday(this.state);
       const acc = todayRec.answered > 0 ? Math.round((todayRec.correct / todayRec.answered) * 100) : 100;
+      const history = this.state.wrongHistory || [];
+      const pendingCnt = history.filter((e) => !e.mastered).length;
+      const unlockedAll = !!this.state.settings?.unlockAllDays;
+
       this.dom.pTotalCandy.textContent = `${this.state.candies} / ${this.state.totalCandies}`;
       this.dom.pTotalDays.textContent = `${this.state.checkInDates.length} 天`;
       this.dom.pMapDone.textContent = `${this.state.adventure.clearedDays.length} / 21`;
       this.dom.pAccuracy.textContent = `${acc}%`;
-      this.dom.pWrongNum.textContent = String(this.state.wrongIds.length);
+      this.dom.pWrongNum.textContent = String(pendingCnt);
+      this.dom.pWrongTotal.textContent = String(history.length);
+
+      this.dom.btnToggleUnlockAll.textContent = unlockedAll ? "已开启" : "已关闭";
+      this.dom.btnToggleUnlockAll.classList.toggle("is-on", unlockedAll);
 
       const checkedSet = new Set(this.state.checkInDates);
       const days = [];
@@ -1699,7 +2249,169 @@
         days.push(`<div class="cal-day ${ok ? "checked" : ""}"><span>${label}</span><strong>${ok ? "✓" : "·"}</strong></div>`);
       }
       this.dom.checkinCalendar.innerHTML = days.join("");
+
+      this.renderWeaknessReport();
+      this.renderWrongHistory(this.wrongFilter || "pending");
       this.dom.parentModal.classList.remove("hidden");
+    },
+
+    renderWeaknessReport() {
+      const statsMap = this.state.categoryStats || {};
+      const entries = Object.entries(statsMap)
+        .filter(([, s]) => s && s.attempted > 0)
+        .map(([key, s]) => ({
+          key,
+          ...s,
+          acc: Math.round((s.right / s.attempted) * 100)
+        }))
+        .sort((a, b) => (a.acc - b.acc) || (b.wrong - a.wrong));
+
+      if (!entries.length) {
+        this.dom.weaknessSummary.textContent = "开始答题后，这里会自动统计各知识点正确率并标出最需巩固的薄弱项。";
+        this.dom.weaknessList.innerHTML = `<div class="wh-empty">暂无答题统计数据</div>`;
+        return;
+      }
+
+      const weakest = entries.find((e) => e.wrong > 0);
+      this.dom.weaknessSummary.textContent = weakest
+        ? `当前最需巩固：「${weakest.label}」（正确率 ${weakest.acc}%，错 ${weakest.wrong} 次），建议点右侧「练5题」定向突破。`
+        : `目前所有已练知识点均零失误！继续保持，挑战更难的关卡吧！`;
+
+      this.dom.weaknessList.innerHTML = entries.map((e) => {
+        const barCls = e.acc < 60 ? "weak-red" : e.acc < 85 ? "weak-amber" : "weak-green";
+        return `
+          <div class="weak-item">
+            <div class="weak-row-top">
+              <strong>${escapeHtml(e.label)}</strong>
+              <span class="weak-stat-meta">正确率 ${e.acc}%（对${e.right} / 错${e.wrong}）</span>
+            </div>
+            <div class="weak-bar-row">
+              <div class="weak-bar-track"><div class="weak-bar-fill ${barCls}" style="width:${e.acc}%"></div></div>
+              <button type="button" class="weak-practice-btn" data-cat-key="${escapeHtml(e.key)}">练5题</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      this.dom.weaknessList.querySelectorAll(".weak-practice-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const stat = statsMap[btn.dataset.catKey];
+          if (stat) this.startWeakCategoryPractice(stat);
+        });
+      });
+    },
+
+    startWeakCategoryPractice(stat) {
+      SoundFX.tap();
+      let items = [];
+      if (stat.kind === "math") {
+        items = MATH_ENGINE.generate(stat.target || "all_mix", 5);
+      } else if (stat.kind === "cn_quiz") {
+        items = this.pickCnQuiz(stat.target || "all", "all", 5);
+      } else {
+        items = this.pickQuestionsForMode(stat.target || "drag_puzzle", "all", 5);
+      }
+      if (!items.length) return;
+      this.dom.parentModal.classList.add("hidden");
+      this.launchQuizSession({
+        type: "practice",
+        mode: "practice",
+        title: `定向突破 · ${stat.label}`,
+        items,
+        rewardBonus: 5,
+        monsterKey: "slime_blue",
+        monsterName: `${stat.label}守护怪`
+      });
+    },
+
+    renderWrongHistory(filter = "pending") {
+      this.wrongFilter = filter;
+      this.dom.wfTabs.forEach((tab) => {
+        tab.classList.toggle("active", tab.dataset.filter === filter);
+      });
+
+      const all = this.state.wrongHistory || [];
+      const pending = all.filter((e) => !e.mastered);
+      const list = filter === "pending"
+        ? pending
+        : filter === "mastered"
+          ? all.filter((e) => e.mastered)
+          : all;
+
+      this.dom.pWrongNum.textContent = String(pending.length);
+      this.dom.pWrongTotal.textContent = String(all.length);
+      this.dom.btnReviewPending.disabled = pending.length === 0;
+      this.dom.btnReviewAllWrong.disabled = all.length === 0;
+
+      if (!list.length) {
+        const emptyTxt = filter === "pending"
+          ? "太棒了！目前没有待攻克的错题 🎉"
+          : filter === "mastered"
+            ? "还没有已掌握的历史错题，一次答对错题后就会出现在这里。"
+            : "还没有做错过任何题目，继续保持！";
+        this.dom.wrongHistoryList.innerHTML = `<div class="wh-empty">${emptyTxt}</div>`;
+        return;
+      }
+
+      this.dom.wrongHistoryList.innerHTML = list.map((e) => {
+        const snapReady = !!(e.snapshot || findQuestionById(e.id, this.state.wrongBank));
+        const wrongBadge = e.lastWrongChoice
+          ? `<span class="wh-wrong-ans">误选：${escapeHtml(e.lastWrongChoice)}</span>`
+          : "";
+        const hintHtml = e.hint ? `<div class="wh-hint">💡 ${escapeHtml(e.hint)}</div>` : "";
+        return `
+          <div class="wh-card ${e.mastered ? "is-mastered" : ""}">
+            <div class="wh-head">
+              <span class="wh-cat-chip">${escapeHtml(e.catLabel || "综合")}</span>
+              <span class="wh-status-chip ${e.mastered ? "done" : ""}">${e.mastered ? "已掌握 ✓" : "待攻克"}</span>
+            </div>
+            <div class="wh-expr">${escapeHtml(e.expr || e.prompt || e.id)}</div>
+            <div class="wh-meta-row">
+              ${wrongBadge}
+              <span class="wh-right-ans">正解：${escapeHtml(e.rightAnswer || "")}</span>
+            </div>
+            ${hintHtml}
+            <div class="wh-sub">错 ${e.wrongCount || 1} 次 · 首次 ${escapeHtml(e.firstWrongAt || "-")} · 最近 ${escapeHtml(e.lastWrongAt || "-")}</div>
+            <div class="wh-actions">
+              <button type="button" class="wh-btn primary" data-retry-id="${escapeHtml(e.id)}" ${snapReady ? "" : "disabled"}>▶ 重练</button>
+              <button type="button" class="wh-btn ghost" data-toggle-id="${escapeHtml(e.id)}">${e.mastered ? "↺ 标待攻克" : "✓ 标掌握"}</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      this.dom.wrongHistoryList.querySelectorAll("[data-retry-id]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          SoundFX.tap();
+          const entry = all.find((x) => x.id === btn.dataset.retryId);
+          const snap = entry?.snapshot || findQuestionById(btn.dataset.retryId, this.state.wrongBank);
+          if (!snap) return;
+          this.dom.parentModal.classList.add("hidden");
+          this.launchQuizSession({
+            type: "review_single",
+            mode: snap.mode,
+            title: `错题复练 · ${entry?.catLabel || "专项"}`,
+            items: [snap],
+            rewardBonus: 2,
+            monsterKey: "goblin_word",
+            monsterName: "错题小调皮"
+          });
+        });
+      });
+
+      this.dom.wrongHistoryList.querySelectorAll("[data-toggle-id]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          SoundFX.tap();
+          const entry = all.find((x) => x.id === btn.dataset.toggleId);
+          if (!entry) return;
+          entry.mastered = !entry.mastered;
+          if (entry.mastered) entry.lastMasteredAt = StorageManager.getTodayKey();
+          StorageManager.syncWrongIds(this.state);
+          StorageManager.save(this.state);
+          this.renderAdventure();
+          this.renderWrongHistory(this.wrongFilter);
+        });
+      });
     }
   };
 

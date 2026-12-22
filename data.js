@@ -112,7 +112,7 @@ window.STARPET_DATA = (function () {
     boss_shadow:  { name: "极光暗影龙王",   body: "#9c36b5", accent: "#5f3dc4", horn: "#ffec99", style: "boss" }
   };
 
-  /* ==================== 5 节 60fps Canvas 物理交互数学微课 ==================== */
+  /* ==================== 6 节 60fps Canvas 物理交互数学微课 ==================== */
   const VISUAL_LABS = [
     {
       id: "lab_make_ten",
@@ -137,6 +137,14 @@ window.STARPET_DATA = (function () {
       shortName: "十位个位",
       icon: "🔟",
       pedagogy: "紧扣 2025 春冀教版一下《100以内的数》：亲手体验 10 个黄色个位块自动飞合变身 1 根绿色十位长条（满十进一 / 退一当十）！"
+    },
+    {
+      id: "lab_clock",
+      tag: "冀教一上 · 60fps 物理动画",
+      name: "魔法时钟拨针实验室",
+      shortName: "魔法时钟",
+      icon: "⏰",
+      pedagogy: "紧扣一上《认识钟表》：亲手拖动蓝色分针旋转，观察红色时针联动规律，建立整时（分针指12）与半时（分针指6）的空间概念。"
     },
     {
       id: "lab_shapes",
@@ -181,7 +189,7 @@ window.STARPET_DATA = (function () {
     { day: 6,  zone: "晶蓝珊瑚岛", phase: "上册巩固", term: "g1s1", title: "一上·11~20组成 & 认识钟表",    lab: "lab_place_value", mathMode: "dynamic",     mathTopic: "teen_and_clock", mathTitle: "11~20组成与整时/半时钟表", cnMode: "cn_quiz",   cnTarget: "jqx",         cnTitle: "j q x 遇 ü 去两点法则", poemId: "pc6",  poemTitle: "《风》糖葫芦",       monster: "slime_blue",  boss: false, bossName: "时钟史莱姆",   reward: 13 },
     { day: 7,  zone: "晶蓝珊瑚岛", phase: "上册巩固", term: "g1s1", title: "一上·探索乐园规律 & 识字",     lab: "lab_pattern",     mathMode: "drag_puzzle", mathTopic: "pattern",        mathTitle: "图形与数字规律拼图",       cnMode: "ice_match", cnTarget: "im_fanyici",  cnTitle: "反义词进阶大配对",     poemId: "pc3",  poemTitle: "复习《江南》接龙",   monster: "slime_green", boss: false, bossName: "规律果冻怪",   reward: 13 },
     { day: 8,  zone: "晶蓝珊瑚岛", phase: "上册巩固", term: "g1s1", title: "一上8单元·凑十法进位加",       lab: "lab_make_ten",    mathMode: "dynamic",     mathTopic: "make_ten_20",    mathTitle: "9/8/7加几凑十法动态战",    cnMode: "ice_match", cnTarget: "im_pingqiao", cnTitle: "平翘舌音复盘战",       poemId: "pc1",  poemTitle: "复习《咏鹅》接龙",   monster: "goblin_word", boss: false, bossName: "凑十小调皮",   reward: 13 },
-    { day: 9,  zone: "晶蓝珊瑚岛", phase: "上册巩固", term: "g1s1", title: "一上·认识钟表进阶 & 日积月累", lab: "lab_make_ten",    mathMode: "dynamic",     mathTopic: "clock_time",     mathTitle: "认识钟表整时/半时大闯关",  cnMode: "cn_quiz",   cnTarget: "jilei",       cnTitle: "上册日积月累名言闯关", poemId: "pc5",  poemTitle: "复习《古朗月行》",   monster: "ghost_poem",  boss: false, bossName: "名言云朵怪",   reward: 13 },
+    { day: 9,  zone: "晶蓝珊瑚岛", phase: "上册巩固", term: "g1s1", title: "一上·认识钟表进阶 & 日积月累", lab: "lab_clock",       mathMode: "dynamic",     mathTopic: "clock_time",     mathTitle: "认识钟表整时/半时大闯关",  cnMode: "cn_quiz",   cnTarget: "jilei",       cnTitle: "上册日积月累名言闯关", poemId: "pc5",  poemTitle: "复习《古朗月行》",   monster: "ghost_poem",  boss: false, bossName: "名言云朵怪",   reward: 13 },
     { day: 10, zone: "晶蓝珊瑚岛", phase: "周测魔王", term: "g1s1", title: "第2周决战·一上全科满星战",     lab: "lab_make_ten",    mathMode: "dynamic",     mathTopic: "g1s1_mix",       mathTitle: "一上数学全能动态冲刺",     cnMode: "ice_match", cnTarget: "im_zimi",     cnTitle: "上册字谜与拼音总复盘", poemId: "pc4",  poemTitle: "复习《悯农》接龙",   monster: "boss_kraken", boss: true,  bossName: "深海算术巨怪", reward: 22 },
 
     // 第3周 · 落樱古诗林（2025春一下核心单元：20以内退位减、分类(一)、100以内数的认识、整十数加减）
@@ -204,6 +212,7 @@ window.STARPET_DATA = (function () {
     lab_make_ten: "凑十法 & 破十法实验室",
     lab_number_line: "数轴青蛙跳一跳",
     lab_place_value: "十位个位积木实验室",
+    lab_clock: "魔法时钟拨针实验室",
     lab_shapes: "平面图形魔法剪拼",
     lab_pattern: "规律蒸汽小火车"
   };

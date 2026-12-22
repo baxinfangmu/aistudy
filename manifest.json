@@ -1,0 +1,24 @@
+{
+  "name": "星灵大冒险 · 一年级寒假45分钟闯关",
+  "short_name": "星灵大冒险",
+  "description": "一年级寒假每日45分钟3节护眼学习冒险：60fps物理交互数学动画微课、冀教版数学与统编版语文技能打怪闯关、12只萌宠恐龙孵化进化图鉴。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#dff4ff",
+  "theme_color": "#339af0",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

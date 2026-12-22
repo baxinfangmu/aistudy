@@ -6,8 +6,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="星灵大冒险" />
+  <meta name="theme-color" content="#339af0" />
   <title>星灵大冒险 · 一年级寒假45分钟精灵闯关</title>
   <meta name="description" content="一年级寒假每日45分钟3节护眼学习冒险：60fps物理交互数学动画微课、冀教版数学与统编版语文技能打怪闯关、12只萌宠恐龙孵化进化图鉴。" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%90%89%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -52,6 +55,7 @@
         </div>
 
         <div class="toolbar-actions">
+          <button type="button" class="icon-btn speed-btn" id="btn-speed-toggle" aria-label="切换朗读语速" title="切换朗读语速">1x</button>
           <button type="button" class="icon-btn" id="btn-voice-toggle" aria-label="开关语音读题" title="开关语音读题">🗣️</button>
           <button type="button" class="icon-btn" id="btn-sound-toggle" aria-label="开关音效" title="开关音效">🔊</button>
           <button type="button" class="icon-btn" id="btn-parent-modal" aria-label="家长中心" title="成长记录与错题本">📊</button>
@@ -129,7 +133,7 @@
               <span class="hero-kicker">60fps 物理交互 · 操作先于符号</span>
               <h2 class="section-title big">🎬 数学动画实验室</h2>
             </div>
-            <span class="lit-progress-chip">已学 <strong id="vl-done-count">0</strong> / 5</span>
+            <span class="lit-progress-chip">已学 <strong id="vl-done-count">0</strong> / 6</span>
           </div>
           <div class="vl-lesson-tabs" id="vl-lesson-tabs" role="tablist"></div>
         </div>
@@ -337,6 +341,7 @@
   <div class="modal-backdrop hidden" id="celebration-modal" role="dialog" aria-modal="true" aria-labelledby="celebration-title">
     <div class="celebration-card">
       <div class="celebration-icon" id="celebration-icon">✨</div>
+      <div class="star-rating-row hidden" id="celebration-stars" aria-label="三星评分"></div>
       <h3 class="celebration-title" id="celebration-title">太棒了！</h3>
       <p class="celebration-desc" id="celebration-desc"></p>
       <div class="celebration-actions">
@@ -346,7 +351,7 @@
     </div>
   </div>
 
-  <!-- ==================== 家长成长中心 & 错题本弹窗 ==================== -->
+  <!-- ==================== 家长成长中心 & 永久错题档案弹窗 ==================== -->
   <div class="modal-backdrop hidden" id="parent-modal" role="dialog" aria-modal="true" aria-labelledby="parent-modal-title">
     <div class="parent-sheet">
       <div class="parent-header">
@@ -366,9 +371,43 @@
         <div class="checkin-calendar" id="checkin-calendar"></div>
       </div>
 
+      <div class="parent-toggle-card">
+        <div class="parent-toggle-info">
+          <strong>🔓 自由选天 / 跳关模式</strong>
+          <small>家长确认后可任意切换 1~21 天预览或复学</small>
+        </div>
+        <button type="button" class="toggle-pill-btn" id="btn-toggle-unlock-all">已关闭</button>
+      </div>
+
+      <div class="weakness-card">
+        <h3>🎯 薄弱点诊断雷达</h3>
+        <p class="weakness-summary" id="weakness-summary">开始答题后，这里会自动统计各知识点正确率并标出最需巩固的薄弱项。</p>
+        <div class="weakness-list" id="weakness-list"></div>
+      </div>
+
       <div class="wrong-box-block">
-        <h3>📝 智能错题本（待击败错题怪：<span id="p-wrong-num">0</span> 道）</h3>
-        <p class="wrong-box-tip">答错的题目会自动进入错题本，在每天第 3 节「魔王挑战」中优先复现，答对自动清零。</p>
+        <h3>📝 永久错题档案（待攻克 <span id="p-wrong-num">0</span> / 历史共 <span id="p-wrong-total">0</span> 道）</h3>
+        <p class="wrong-box-tip">所有做错的题目都会永久保存（记录你的误选、正确答案与解题提示）。只有<strong>一次答对</strong>才会标为「已掌握」，历史记录不会自动删除，随时可复学。</p>
+        <div class="wrong-filter-tabs" role="tablist">
+          <button type="button" class="wf-tab active" data-filter="pending">待攻克</button>
+          <button type="button" class="wf-tab" data-filter="all">全部历史</button>
+          <button type="button" class="wf-tab" data-filter="mastered">已掌握</button>
+        </div>
+        <div class="wrong-action-row">
+          <button type="button" class="wrong-action-btn" id="btn-review-pending">⚔️ 专攻待攻克错题</button>
+          <button type="button" class="wrong-action-btn secondary" id="btn-review-all-wrong">🔁 抽查全部历史</button>
+        </div>
+        <div class="wrong-history-list" id="wrong-history-list"></div>
+      </div>
+
+      <div class="backup-block">
+        <h3>☁️ 进度防丢存档码</h3>
+        <p class="wrong-box-tip">清理浏览器缓存或换手机前，复制存档码存到微信/备忘录即可随时恢复。</p>
+        <div class="backup-row">
+          <button type="button" class="backup-btn" id="btn-export-save">📋 一键复制存档码</button>
+          <button type="button" class="backup-btn" id="btn-import-save">📥 粘贴恢复存档</button>
+        </div>
+        <p class="backup-status" id="backup-status"></p>
       </div>
 
       <div class="parent-footer">
