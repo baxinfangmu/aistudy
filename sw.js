@@ -2,7 +2,7 @@
  * 星灵大冒险 · Service Worker 离线缓存 (sw.js)
  * 采用 Network-First 策略：联网时优先获取最新版并更新缓存，断网时无缝使用本地缓存！
  */
-const CACHE_NAME = "starpet-v5";
+const CACHE_NAME = "starpet-v6";
 const PRECACHE_URLS = [
   "./",
   "./index.html",

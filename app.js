@@ -1177,8 +1177,14 @@
       this.dom.btnQuizClose.addEventListener("click", () => this.closeQuiz());
       this.dom.btnQuizSpeak.addEventListener("click", () => {
         const cur = this.session.items[this.session.index];
-        if (cur && cur.q.speak) {
-          VoiceSpeaker.speak(cur.q.speak, true, cur.mode === "poem_chain" ? { style: "poem" } : {});
+        if (!cur) return;
+        if (cur.mode === "poem_chain") {
+          const text = this.session.solvedCurrent
+            ? (cur.q.fullSpeak || cur.q.targetLine)
+            : this.getPoemPromptSpeak(cur.q);
+          if (text) VoiceSpeaker.speak(text, true, { style: "poem" });
+        } else if (cur.q.speak) {
+          VoiceSpeaker.speak(cur.q.speak, true);
         }
       });
       this.dom.btnQuizHint.addEventListener("click", () => {
@@ -1912,7 +1918,22 @@
       else if (mode === "ice_match") this.renderIceMatch(q);
       else if (mode === "poem_chain") this.renderPoemChain(q);
 
-      if (q.speak) VoiceSpeaker.speak(q.speak, false, mode === "poem_chain" ? { style: "poem" } : {});
+      if (mode === "poem_chain") {
+        const promptSpeak = this.getPoemPromptSpeak(q);
+        if (promptSpeak) VoiceSpeaker.speak(promptSpeak, false, { style: "poem" });
+      } else if (q.speak) {
+        VoiceSpeaker.speak(q.speak, false);
+      }
+    },
+
+    getPoemPromptSpeak(q) {
+      if (!q) return "";
+      const raw = String(q.speak || "");
+      // 防御性过滤：即使从旧存档错题快照重练，也绝不在点击完成前剧透 targetLine
+      if (raw && (!q.targetLine || !raw.includes(q.targetLine))) return raw;
+      const head = [q.title, q.author].filter(Boolean).join("，");
+      const prev = q.prevLine && !String(q.prevLine).includes(q.targetLine || "__") ? q.prevLine : "";
+      return `${head}。${prev}请你按顺序串出诗句！`;
     },
 
     buildClockSvg(hour, minute) {
@@ -2153,7 +2174,7 @@
             if (slot) { slot.textContent = ch; slot.classList.add("filled"); }
             stepIdx += 1;
             if (stepIdx >= targetChars.length) {
-              VoiceSpeaker.speak(q.fullSpeak, true, { style: "poem" });
+              VoiceSpeaker.speak(q.fullSpeak, false, { style: "poem" });
               this.handleQuestionCorrect(q, `🍡 串出诗句「${q.targetLine}」！`);
               this.appendPoemRecorderBar();
             }
